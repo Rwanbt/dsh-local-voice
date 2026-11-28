@@ -13,7 +13,7 @@ Verified on 2026-11-28 (Europe/Paris).
 ## Executed checks
 
 - `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`: exit 0.
-- `node --test tests/*.test.js`: **7 passed, 0 failed**. Covers WAV validation, Markdown cleanup, bounded subprocess cancellation, command TTS, persistent Parakeet worker protocol, client slot registration and server-rendered component markup.
+- `node --test tests/*.test.js`: **9 passed, 0 failed**. Covers WAV validation, Markdown cleanup, bounded subprocess cancellation, command TTS, persistent Parakeet worker protocol, client slot registration, server-rendered component markup and private Hugging Face token storage.
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
@@ -24,6 +24,7 @@ Verified on 2026-11-28 (Europe/Paris).
 - `POST /api/local-voice/prepare`: HTTP 200; real Parakeet weights loaded in about 2.6 s.
 - Real French fixture transcription through `/api/local-voice/stt`: HTTP 200, expected transcript, 0.856 s inference.
 - Phonon 40m without Hugging Face authentication: stable `model_auth_required` classification (gated model).
+- Invalid token submission to `/api/local-voice/hf-token`: HTTP 400 with stable `model_auth_failed`; token cache writes are unit-tested with mode `0600`.
 - Invalid WAV and invalid `/speak` requests: HTTP 400 with stable `invalid_audio` / `invalid_request` codes.
 - `/api/local-voice/events` returns an SSE `connected` frame and stays open as expected.
 - `/plugins/events` advertises `@local/dsh-voice`; its revisioned client bundle returns HTTP 200.

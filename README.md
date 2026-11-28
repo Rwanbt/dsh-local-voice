@@ -49,7 +49,7 @@ The archive and extracted files are verified against the registry used by Unifia
 
 ### Phonon 40m multilingual
 
-The bundled `ptts` binary is version 0.7.1. Accept the model terms on [Hugging Face](https://huggingface.co/gradium/phonon-40m-multilingual), then authenticate for the same OS user. If the `hf` CLI is unavailable, run the included hidden-input helper:
+The bundled `ptts` binary is version 0.7.1. Accept the model terms on [Hugging Face](https://huggingface.co/gradium/phonon-40m-multilingual), then authenticate for the same OS user. You can paste the token into the password field in **Plugins → Local voice**; DSH verifies it and stores it locally with mode `0600`. If you prefer the terminal, run the included hidden-input helper:
 
 ```bash
 python3 scripts/login_huggingface.py

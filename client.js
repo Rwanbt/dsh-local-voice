@@ -23,6 +23,7 @@ window.__ModuleLoader__.load({
       testPlaceholder: 'Text to synthesize', model: 'Model', licenseNote: 'Phonon 40m multilingual weights are CC BY-NC 4.0: non-commercial use only.',
       firstDownload: 'First use downloads the model from Hugging Face and requires accepted terms plus HF_TOKEN or a saved login.',
       loadModel: 'Load Parakeet model', preparing: 'Loading model…', loadFailed: 'Model loading failed. Check the directory and retry.', retry: 'Retry', setupHint: 'Set parakeetModelDirectory in the bundle configuration, then load the model.',
+      hfToken: 'Hugging Face token', hfTokenPlaceholder: 'hf_…', saveToken: 'Verify and save token', savingToken: 'Verifying…', tokenSaved: 'Hugging Face token saved for {account}.', tokenInvalid: 'Hugging Face rejected the token or verification is unavailable.',
       modelMissing: 'The Parakeet model is missing. Open Local voice settings to configure it.', modelAuthRequired: 'Phonon 40m requires Hugging Face authentication. Accept the model terms, then run hf auth login or set HF_TOKEN for DSH.', engineUnavailable: 'The selected speech engine is unavailable.', tooLarge: 'The recording or text exceeds the configured limit.', invalidAudio: 'The recorded audio is invalid. Please retry.', cancelled: 'The voice operation was cancelled.', statusFailed: 'Voice status could not be refreshed.',
     };
     const fr = {
@@ -39,6 +40,7 @@ window.__ModuleLoader__.load({
       testPlaceholder: 'Texte à synthétiser', model: 'Modèle', licenseNote: 'Les poids Phonon 40m multilingue sont sous licence CC BY-NC 4.0 : usage non commercial uniquement.',
       firstDownload: 'La première utilisation télécharge le modèle depuis Hugging Face et exige l’acceptation des conditions ainsi que HF_TOKEN ou une session enregistrée.',
       loadModel: 'Charger le modèle Parakeet', preparing: 'Chargement du modèle…', loadFailed: 'Le chargement du modèle a échoué. Vérifiez le dossier et réessayez.', retry: 'Réessayer', setupHint: 'Définissez parakeetModelDirectory dans la configuration du bundle, puis chargez le modèle.',
+      hfToken: 'Token Hugging Face', hfTokenPlaceholder: 'hf_…', saveToken: 'Vérifier et enregistrer', savingToken: 'Vérification…', tokenSaved: 'Token Hugging Face enregistré pour {account}.', tokenInvalid: 'Hugging Face a refusé le token ou la vérification est indisponible.',
       modelMissing: 'Le modèle Parakeet est absent. Ouvrez les réglages Voix locale pour le configurer.', modelAuthRequired: 'Phonon 40m exige une authentification Hugging Face. Acceptez les conditions du modèle, puis exécutez hf auth login ou définissez HF_TOKEN pour DSH.', engineUnavailable: 'Le moteur vocal sélectionné est indisponible.', tooLarge: 'L’enregistrement ou le texte dépasse la limite configurée.', invalidAudio: 'L’audio enregistré est invalide. Veuillez réessayer.', cancelled: 'L’opération vocale a été annulée.', statusFailed: 'Impossible d’actualiser l’état vocal.',
     };
 
@@ -275,6 +277,7 @@ window.__ModuleLoader__.load({
       if (value === 'empty') return 'empty';
       if (value.includes('model_missing')) return 'modelMissing';
       if (value.includes('model_auth_required')) return 'modelAuthRequired';
+      if (value.includes('model_auth_failed')) return 'tokenInvalid';
       if (value.includes('engine_unavailable')) return 'engineUnavailable';
       if (value.includes('payload_too_large')) return 'tooLarge';
       if (value.includes('invalid_audio')) return 'invalidAudio';
@@ -485,6 +488,9 @@ window.__ModuleLoader__.load({
       const [testing, setTesting] = useState(false);
       const [preparing, setPreparing] = useState(false);
       const [feedback, setFeedback] = useState('');
+      const [token, setToken] = useState('');
+      const [savingToken, setSavingToken] = useState(false);
+      const [tokenFeedback, setTokenFeedback] = useState('');
       const mountedRef = useRef(true);
       const abortRef = useRef(null);
       const testAudioRef = useRef(null);
@@ -541,6 +547,25 @@ window.__ModuleLoader__.load({
         } catch { setFeedback(t('loadFailed')); }
         finally { setPreparing(false); }
       }, [refresh, t, voiceStatus.stt.modelDirectory]);
+      const saveToken = useCallback(async () => {
+        if (token.trim() === '' || savingToken) return;
+        setSavingToken(true); setTokenFeedback('');
+        try {
+          const response = await voiceFetch('/api/local-voice/hf-token', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ token: token.trim() }),
+          });
+          const result = await response.json();
+          if (!mountedRef.current) return;
+          setToken('');
+          setTokenFeedback(t('tokenSaved', { account: result.account }));
+          await refresh();
+        } catch (error) {
+          if (mountedRef.current) setTokenFeedback(t(failureKey(error)));
+        } finally {
+          if (mountedRef.current) setSavingToken(false);
+        }
+      }, [refresh, savingToken, t, token]);
       const languageName = code => {
         try {
           return typeof Intl !== 'undefined' && Intl.DisplayNames
@@ -571,6 +596,22 @@ window.__ModuleLoader__.load({
             disabled: preparing || voiceStatus.stt.available || !voiceStatus.stt.modelDirectory,
             onClick: () => { void prepare(); },
           }, preparing ? icon('spinner', 14) : t('loadModel'))),
+        voiceStatus.tts.engine === 'phonon' && String(voiceStatus.tts.model || '').startsWith('hf://') && !voiceStatus.tts.authConfigured
+          && h(React.Fragment, null,
+            h('label', { className: `${PREFIX}-field` },
+              h('span', null, t('hfToken')),
+              h('input', {
+                type: 'password', value: token, maxLength: 512, autoComplete: 'off', spellCheck: false,
+                placeholder: t('hfTokenPlaceholder'), 'aria-label': t('hfToken'),
+                onChange: event => setToken(event.target.value),
+              })),
+            h('div', { className: `${PREFIX}-field` },
+              h('button', {
+                type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`,
+                disabled: savingToken || token.trim() === '', 'aria-busy': savingToken,
+                onClick: () => { void saveToken(); },
+              }, savingToken ? icon('spinner', 14) : t('saveToken'))),
+            tokenFeedback && h('p', { className: `${PREFIX}-note`, role: 'status' }, tokenFeedback)),
         h('label', { className: `${PREFIX}-field` },
           h('span', null, t('sttLanguage')),
           h('select', {
