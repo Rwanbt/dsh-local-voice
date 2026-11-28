@@ -97,10 +97,10 @@ window.__ModuleLoader__.load({
       if (name === 'speaker') return h('svg', common,
         h('path', { d: 'M4 9.5h3.5L12 5.5v13l-4.5-4H4z' }),
         h('path', { d: 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' }));
-      if (name === 'mic-auto') return h('svg', common,
-        h('rect', { x: 4.5, y: 3, width: 6, height: 11, rx: 3 }),
-        h('path', { d: 'M2 11.5a6.5 6.5 0 0 0 11 0M7.5 17.5V21M4.5 21h6' }),
-        h('text', { x: 14, y: 10, fill: 'currentColor', stroke: 'none', fontSize: 8, fontWeight: 700, textAnchor: 'middle' }, 'A'));
+      if (name === 'speaker-auto') return h('svg', common,
+        h('path', { d: 'M3 9.5h3.5L11 5.5v13l-4.5-4H3z' }),
+        h('path', { d: 'M14.5 9a4.5 4.5 0 0 1 0 6' }),
+        h('text', { x: 18.5, y: 8.5, fill: 'currentColor', stroke: 'none', fontSize: 7, fontWeight: 700, textAnchor: 'middle' }, 'A'));
       if (name === 'spinner') return h('svg', { ...common, className: `${PREFIX}-spin` }, h('path', { d: 'M12 3a9 9 0 1 0 9 9' }));
       return h('svg', common, h('circle', { cx: 12, cy: 12, r: 8 }));
     }
@@ -523,12 +523,12 @@ window.__ModuleLoader__.load({
             if (phase === 'playing' || phase === 'loading') stop();
             else void run();
           },
-        }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'mic', 16)),
+        }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'speaker', 16)),
         h('button', {
           type: 'button', className: `${PREFIX}-button ${PREFIX}-read-button`, 'aria-label': t('autoDevice'),
           title: t('autoDevice'), 'aria-pressed': automatic, disabled: !voiceStatus.tts.available,
           onClick: () => setAutoRead(!automatic),
-        }, icon('mic-auto', 17)));
+        }, icon('speaker-auto', 17)));
     }
 
     function QuickStart({ t, status, refresh, token, setToken, savingToken, saveToken, tokenFeedback }) {

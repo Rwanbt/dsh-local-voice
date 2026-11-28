@@ -5,7 +5,7 @@ Local voice for DeepSeek Harness: **Parakeet TDT 0.6B v3** for speech-to-text an
 The bundle adds:
 
 - a microphone control beside the composer; transcripts are inserted into the existing draft, never submitted automatically;
-- two compact actions under the latest finalized assistant answer: a microphone to read it and a microphone with an **A** badge to toggle automatic read-aloud;
+- two compact actions under the latest finalized assistant answer: a speaker to read it and a speaker with an **A** badge to toggle automatic read-aloud;
 - automatic read-aloud settings stored independently for desktop and mobile devices;
 - separate recognition and synthesis language preferences;
 - a configuration/test/model-loading panel in **Plugins → Local voice**;
@@ -39,7 +39,7 @@ The setup panel shows progress and actionable errors for each step. Parakeet loa
 
 ## Playback controls
 
-Under the latest finalized answer, the microphone icon reads that answer. The adjacent microphone icon with a small **A** toggles automatic read-aloud for the current device. These controls stay out of the composer, leaving the full prompt area available on Android. Manual and automatic playback always use the browser/device where the control was activated; the PC never receives mobile audio and vice versa.
+Under the latest finalized answer, the speaker icon reads that answer. The adjacent speaker icon with a small **A** toggles automatic read-aloud for the current device. These controls stay out of the composer, leaving the full prompt area available on Android. Manual and automatic playback always use the browser/device where the control was activated; the PC never receives mobile audio and vice versa.
 
 ## If voice does not work
 

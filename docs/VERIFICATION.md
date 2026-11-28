@@ -38,9 +38,9 @@ Verified on 2026-11-28 (Europe/Paris).
 - Invalid WAV and invalid `/speak` requests: HTTP 400 with stable `invalid_audio` / `invalid_request` codes.
 - `/api/local-voice/events` returns an SSE `connected` frame and stays open as expected.
 - `/plugins/events` advertises `@local/dsh-voice`; its revisioned client bundle returns HTTP 200.
-- Real Electron GUI check: the composer has no added voice dock; the latest answer action row contains the microphone and microphone-plus-A controls; the Auto control updates `dsh-local-voice:autoRead:desktop`.
+- Real Electron GUI check: the composer has no added voice dock; the latest answer action row contains the speaker and speaker-plus-A controls; the Auto control updates `dsh-local-voice:autoRead:desktop`.
 - Android emulation check: the compact action row stays below the answer and does not reduce composer width; `dsh-local-voice:autoRead:mobile` is stored independently from the desktop key.
-- Web Audio check: clicking the answer microphone calls `/api/local-voice/speak`, receives HTTP 200, decodes the WAV in a running `AudioContext`, and starts an `AudioBufferSourceNode`.
+- Web Audio check: clicking the answer speaker calls `/api/local-voice/speak`, receives HTTP 200, decodes the WAV in a running `AudioContext`, and starts an `AudioBufferSourceNode`.
 
 ## Not verified
 
