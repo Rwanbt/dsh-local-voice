@@ -66,7 +66,7 @@ ldd /mnt/stockage/App/dsh-local-voice/bin/linux-x64/dsh-parakeet-stt
 - `cargo test`: exit code **0**; **9 passed, 0 failed, 0 ignored**. Tests cover canonical PCM16 decoding/normalization, empty audio, container/RIFF size errors, non-mono/non-16 kHz/non-PCM16/float input, malformed and duplicate chunks, metadata chunk padding, the 8 MiB decoded limit, the 120-second limit, and the ONNX Runtime ABI guard. No model files are needed.
 - `cargo build --release`: exit code **0**; final rc.15 rebuild completed in **9.12s**.
 - Packaged binary size: **24,832,376 bytes**.
-- Packaged/source SHA-256: `be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe`.
+- Packaged/source SHA-256: `39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1`.
 - Real-model smoke test with the pinned Parakeet weights and the Unifia `fr-long-01.wav` fixture returned the expected French transcript in **0.856 s** inference time through the DSH route.
 - Argument smoke test: invoking without arguments exited **1**, wrote **0 bytes to stdout**, and wrote `[parakeet-stt] missing --model-dir <dir>` to stderr.
 

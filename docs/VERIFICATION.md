@@ -9,7 +9,8 @@ Verified on 2026-11-28 (Europe/Paris).
 - Rust `1.95.0`, Cargo `1.95.0`.
 - Parakeet sidecar: `ort = 2.0.0-rc.15`, API 23, ONNX Runtime 1.31.0, `tls-rustls`.
 - Phonon CLI `0.7.1`; official archives verified for Linux x64/ARM64, Windows x64 and macOS x64/ARM64.
-- Prebuilt Parakeet sidecars committed for Linux x64/ARM64 and Windows x64/ARM64; macOS ARM64 workflow retried with deployment target 13.4.
+- Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS ARM64; Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel.
+- `cargo check --locked --features dynamic`: exit 0.
 
 ## Executed checks
 
@@ -18,7 +19,7 @@ Verified on 2026-11-28 (Europe/Paris).
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
-- Linux x64 Parakeet binary SHA-256: `be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe`.
+- Linux x64 Parakeet binary SHA-256: `39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1`.
 - `ldd` on the Parakeet binary: only standard host C/C++ runtime libraries; ONNX Runtime is statically linked.
 - Bundle installed through Plugin Manager; `include:local-voice` and `include:speech-to-text` are active.
 - `GET /api/local-voice/status`: HTTP 200 with platform diagnostics, Parakeet `ready`, and guided setup status.

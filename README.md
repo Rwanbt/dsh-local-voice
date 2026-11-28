@@ -49,7 +49,7 @@ decoder_joint-model.int8.onnx
 vocab.txt
 ```
 
-The default model directory is `~/.cache/dsh-local-voice/models/parakeet`. When the four files are present, DSH loads Parakeet automatically at plugin startup. A pinned, hash-verifying installer is included:
+The default model directory is `%LOCALAPPDATA%/dsh-local-voice/models/parakeet` on Windows, `~/Library/Caches/dsh-local-voice/models/parakeet` on macOS, and `$XDG_CACHE_HOME/dsh-local-voice/models/parakeet` (or `~/.cache/...`) on Linux. When the four files are present, DSH loads Parakeet automatically at plugin startup. A pinned, hash-verifying installer is included:
 
 ```bash
 python3 scripts/setup_parakeet.py --output /path/to/parakeet-model

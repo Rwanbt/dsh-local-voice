@@ -5,7 +5,7 @@
       "parakeet": {
         "path": "bin/linux-x64/dsh-parakeet-stt",
         "size": 24832376,
-        "sha256": "be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe"
+        "sha256": "39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1"
       },
       "phonon": {
         "path": "bin/linux-x64/ptts",
@@ -51,10 +51,19 @@
         "path": "bin/darwin-x64/ptts",
         "size": 26289744,
         "sha256": "2f450e9461e442cf5d53aee577abb9a73f0342f5a08abdf3c67646ee248b9e03"
+      },
+      "parakeetRuntime": {
+        "path": "bin/darwin-x64/libonnxruntime.1.23.2.dylib",
+        "size": 30819512,
+        "sha256": "41e7960eccef34f60ca21d091d37bc97d0e70a0b4ce902babf5f795a76e1af74"
       }
     },
     "darwin-arm64": {
-      "parakeet": null,
+      "parakeet": {
+        "path": "bin/darwin-arm64/dsh-parakeet-stt",
+        "size": 19380096,
+        "sha256": "9084d0d28d8c5673a4a231e9cccfd3fb6e5d7daba872e2a5a9668b049e197574"
+      },
       "phonon": {
         "path": "bin/darwin-arm64/ptts",
         "size": 25131552,

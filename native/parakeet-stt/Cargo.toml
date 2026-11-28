@@ -6,6 +6,11 @@ license = "MIT"
 description = "Persistent JSON-lines Parakeet STT sidecar for DSH local voice"
 publish = false
 
+[features]
+# macOS Intel uses a separately packaged ONNX Runtime dylib because ort-sys
+# does not publish a static x86_64-apple-darwin distribution.
+dynamic = ["ort/load-dynamic"]
+
 [dependencies]
 base64 = "0.22.1"
 ndarray = "0.17.2"

@@ -507,6 +507,12 @@ test('Phonon preparation classifies missing Hugging Face authentication', async 
   await assert.rejects(manager.preparePhonon({ config }), { code: 'MODEL_AUTH_REQUIRED' });
   assert.equal(calls, 0);
   assert.equal((await manager.getStatus()).phonon.error, 'MODEL_AUTH_REQUIRED');
+  const cache = join(root, 'cache', 'huggingface');
+  await mkdir(cache, { recursive: true });
+  await writeFile(join(cache, 'token'), 'new-token');
+  const refreshed = await manager.recheckPhonon();
+  assert.equal(refreshed.phase, 'missing');
+  assert.equal(refreshed.error, undefined);
 }));
 
 test('Phonon process diagnostics distinguish auth, missing model, and engine failures', async () => temporary(async root => {

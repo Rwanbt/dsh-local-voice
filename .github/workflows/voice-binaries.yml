@@ -62,8 +62,13 @@ jobs:
           }
           NODE
 
-      - name: Check Phonon fetch script syntax
-        run: node --check scripts/fetch-phonon-binaries.mjs
+      - name: Check binary fetch scripts syntax
+        run: |
+          node --check scripts/fetch-phonon-binaries.mjs
+          node --check scripts/fetch-onnxruntime-macos-x64.mjs
+
+      - name: Fetch and verify Intel macOS ONNX Runtime
+        run: node scripts/fetch-onnxruntime-macos-x64.mjs
 
       - name: Fetch and verify all official Phonon 0.7.1 CLI archives
         run: node scripts/fetch-phonon-binaries.mjs
@@ -81,6 +86,9 @@ jobs:
 
       - name: Run native Rust tests
         run: cargo test --locked --manifest-path native/parakeet-stt/Cargo.toml
+
+      - name: Check dynamic ONNX Runtime feature
+        run: cargo check --locked --features dynamic --manifest-path native/parakeet-stt/Cargo.toml
 
       - name: Upload verified Phonon CLI artifacts
         uses: actions/upload-artifact@v4
@@ -123,8 +131,8 @@ jobs:
           - target: x86_64-apple-darwin
             key: darwin-x64
             runner: macos-15-intel
-            optional: true
-            rustflags: '-C link-arg=-undefined -C link-arg=dynamic_lookup'
+            optional: false
+            features: dynamic
           - target: aarch64-apple-darwin
             key: darwin-arm64
             runner: macos-15
@@ -140,21 +148,21 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Report unavailable Intel macOS ONNX Runtime distribution
+      - name: Fetch pinned Intel macOS ONNX Runtime
         if: matrix.target == 'x86_64-apple-darwin'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "::error::ort-sys 2.0.0-rc.15 ships no x86_64-apple-darwin ONNX Runtime 1.31.0 distribution; static linking cannot be completed without a user-provided ORT_LIB_PATH build."
-          exit 1
+        run: node scripts/fetch-onnxruntime-macos-x64.mjs
 
       - name: Build release sidecar
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
-        run: >-
-          cargo build --release --locked
-          --manifest-path native/parakeet-stt/Cargo.toml
-          --target ${{ matrix.target }}
+          TARGET: ${{ matrix.target }}
+          FEATURES: ${{ matrix.features }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(build --release --locked --manifest-path native/parakeet-stt/Cargo.toml --target "$TARGET")
+          if [ -n "$FEATURES" ]; then args+=(--features "$FEATURES"); fi
+          cargo "${args[@]}"
 
       - name: Package platform binary
         shell: bash
@@ -223,6 +231,21 @@ jobs:
           printf 'Expected no-argument failure: '
           tr -d '\r\n' < sidecar.stderr
           printf '\n'
+          if [ "$TARGET" = "x86_64-apple-darwin" ]; then
+            set +e
+            "$binary" --model-dir "$RUNNER_TEMP/missing-parakeet-model" --threads 1 >dynamic.stdout 2>dynamic.stderr
+            dynamic_status=$?
+            set -e
+            test "$dynamic_status" -eq 1
+            test ! -s dynamic.stdout
+            grep -q 'loading models from' dynamic.stderr
+            if grep -q 'load ONNX Runtime' dynamic.stderr; then
+              echo '::error::Intel macOS ONNX Runtime dylib did not load'
+              cat dynamic.stderr
+              exit 1
+            fi
+            printf 'Intel macOS dynamic runtime loaded; missing model was reported safely.\n'
+          fi
 
       - name: Upload Parakeet release artifact
         uses: actions/upload-artifact@v4
@@ -230,4 +253,7 @@ jobs:
           name: dsh-parakeet-stt-${{ matrix.target }}
           if-no-files-found: error
           retention-days: 90
-          path: bin/${{ matrix.key }}/dsh-parakeet-stt*
+          path: |
+            bin/${{ matrix.key }}/dsh-parakeet-stt*
+            bin/${{ matrix.key }}/libonnxruntime*.dylib
+            bin/${{ matrix.key }}/LICENSE-ONNXRUNTIME

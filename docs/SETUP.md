@@ -44,7 +44,7 @@ createSetupManager({
 $XDG_CACHE_HOME/dsh-local-voice/models/parakeet
 ```
 
-When `XDG_CACHE_HOME` is unset or empty, it is `~/.cache/dsh-local-voice/models/parakeet`. `defaultParakeetModelDirectory(env)` exports the same resolver. Relative explicit paths are resolved against the Host's working directory.
+On Linux, when `XDG_CACHE_HOME` is unset or empty, it is `~/.cache/dsh-local-voice/models/parakeet`. Windows uses `%LOCALAPPDATA%/dsh-local-voice/models/parakeet`; macOS uses `~/Library/Caches/dsh-local-voice/models/parakeet`. `defaultParakeetModelDirectory(env)` exports the same resolver. Relative explicit paths are resolved against the Host's working directory.
 
 `fetchImpl`, `runProcessImpl`, `manifest`, and `env` are injection seams for embedders and offline tests. Normal Host integration only needs `{ config }`; changing the manifest changes the trusted download and file hashes.
 

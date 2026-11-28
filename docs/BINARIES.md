@@ -40,9 +40,9 @@ No model weights, checkpoints, voices, README files, or placeholder executables 
 | `linux-x64` | `x86_64-unknown-linux-gnu` | Built, tested, and committed as [dsh-parakeet-stt](../bin/linux-x64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-x64/ptts) |
 | `linux-arm64` | `aarch64-unknown-linux-gnu` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/linux-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-arm64/ptts) |
 | `win32-x64` | `x86_64-pc-windows-msvc` | Built by GitHub Actions and committed as [dsh-parakeet-stt.exe](../bin/win32-x64/dsh-parakeet-stt.exe) | Downloaded, verified, and committed as [ptts.exe](../bin/win32-x64/ptts.exe) |
-| `win32-arm64` | `aarch64-pc-windows-msvc` | Built successfully by the optional GitHub Actions job and committed as [dsh-parakeet-stt.exe](../bin/win32-arm64/dsh-parakeet-stt.exe) | No official Phonon 0.7.1 Windows ARM64 archive exists |
-| `darwin-x64` | `x86_64-apple-darwin` | Blocked by the pinned `ort-sys` distribution; no binary committed | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
-| `darwin-arm64` | `aarch64-apple-darwin` | Workflow target; requires the Apple Silicon runner | Downloaded, verified, and committed as [ptts](../bin/darwin-arm64/ptts) |
+| `win32-arm64` | `aarch64-pc-windows-msvc` | Built successfully by the optional GitHub Actions job and committed as [dsh-parakeet-stt.exe](../bin/win32-arm64/dsh-parakeet-stt.exe) | Uses the verified x64 Phonon CLI through Windows ARM64 x64 emulation |
+| `darwin-x64` | `x86_64-apple-darwin` | Built with the `dynamic` Cargo feature and a pinned [ONNX Runtime dylib](../bin/darwin-x64/libonnxruntime.1.23.2.dylib) | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
+| `darwin-arm64` | `aarch64-apple-darwin` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/darwin-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/darwin-arm64/ptts) |
 
 ## Parakeet build
 
@@ -52,7 +52,8 @@ The source of truth is [native/parakeet-stt/Cargo.toml](../native/parakeet-stt/C
 - `default-features = false`;
 - `std`, `ndarray`, `download-binaries`, `tls-rustls`, `copy-dylibs`, and `api-23`;
 - no `tls-native` feature;
-- static ONNX Runtime linking through `ort-sys` (`cargo:rustc-link-lib=static=onnxruntime`).
+- static ONNX Runtime linking through `ort-sys` for Linux and Windows;
+- an optional `dynamic` Cargo feature for Intel macOS, which loads a sibling `libonnxruntime.1.23.2.dylib` because `ort-sys` publishes no Intel macOS static distribution.
 
 The Linux x64 executable was rebuilt from the current source with:
 
@@ -71,7 +72,7 @@ Results:
 - `ldd`: no `libonnxruntime` dependency; only the normal ELF host runtime libraries are listed.
 - No-argument smoke test: exit 1, zero stdout bytes, and `[parakeet-stt] missing --model-dir <dir>` on stderr.
 - Size: 24,832,376 bytes.
-- SHA-256: `be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe`.
+- SHA-256: `39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1`.
 - Real-model French transcription revalidated with ONNX Runtime 1.31.0.
 
 The sidecar still requires the four separate model files (`nemo128.onnx`, `encoder-model.int8.onnx`, `decoder_joint-model.int8.onnx`, and `vocab.txt`) in `--model-dir`.
@@ -140,25 +141,23 @@ The Parakeet matrix uses native runners:
 | `aarch64-unknown-linux-gnu` | `ubuntu-24.04-arm` | Required |
 | `x86_64-pc-windows-msvc` | `windows-2022` | Required |
 | `aarch64-pc-windows-msvc` | `windows-11-arm` | Optional (`continue-on-error`) |
-| `x86_64-apple-darwin` | `macos-15-intel` | Optional known blocker (`continue-on-error`) |
+| `x86_64-apple-darwin` | `macos-15-intel` | Required; uses `--features dynamic` and the pinned ONNX Runtime wheel |
 | `aarch64-apple-darwin` | `macos-15` | Required |
 
 Each attempted build uses `cargo build --release --locked --target ...`, copies the executable to `bin/<platform>-<arch>/`, checks that it is nonempty, prints its SHA-256, checks Linux/macOS dynamic dependencies for an unintended `onnxruntime` dependency, runs the no-argument protocol smoke test, and uploads `dsh-parakeet-stt-<rust-target>`.
 
 No workflow run or release was created while preparing this change because pushing and release creation were prohibited. The workflow passed `actionlint` 1.7.12 locally.
 
-## Exact blockers and unverified targets
+## Platform-specific runtime notes
 
 ### Intel macOS Parakeet
 
-`ort-sys` 2.0.0-rc.15 downloads ONNX Runtime 1.31.0 from a fixed distribution table. That table contains `aarch64-apple-darwin` but no `x86_64-apple-darwin` entry. The pinned manifest uses `download-binaries` and does not supply a custom `ORT_LIB_PATH`, so the Intel macOS target has no static runtime to link. The workflow reports this exact condition and intentionally does not upload a corrupt or placeholder binary.
-
-A future build would require either an upstream `ort-sys` distribution for `x86_64-apple-darwin` or a separately built, verified static ONNX Runtime supplied through `ORT_LIB_PATH`.
+`ort-sys` 2.0.0-rc.15 has no `x86_64-apple-darwin` static distribution. The `dynamic` feature therefore disables static linking and loads a sibling ONNX Runtime 1.23.2 dylib. [scripts/fetch-onnxruntime-macos-x64.mjs](../scripts/fetch-onnxruntime-macos-x64.mjs) downloads the official Python wheel, verifies its pinned size and SHA-256, and extracts only the dylib and MIT license. The wheel SHA-256 is `218295a8acae83905f6f1aed8cacb8e3eb3bd7513a13fe4ba3b2664a19fc4a6b`; the packaged dylib SHA-256 is `41e7960eccef34f60ca21d091d37bc97d0e70a0b4ce902babf5f795a76e1af74`.
 
 ### Windows ARM64 Parakeet
 
-The pinned `ort-sys` table does contain an `aarch64-pc-windows-msvc` ONNX Runtime distribution. However, its Windows binaries are built with DirectML and require the ARM64 DirectML/DX12 import libraries. The target is therefore optional until the `windows-11-arm` runner and SDK linkage are verified. Phonon 0.7.1 does not publish a Windows ARM64 CLI archive, so no Phonon binary is fabricated for that platform.
+The `aarch64-pc-windows-msvc` sidecar built successfully on the GitHub Actions runner and is committed. Phonon 0.7.1 does not publish a Windows ARM64 CLI archive; the resolver falls back to the verified x64 Phonon executable through Windows ARM64 x64 emulation. Users can still configure an alternate `ttsExecutable` or `ttsEngine`.
 
 ### Other cross-built Parakeet targets
 
-Linux ARM64, Windows x64, Windows ARM64, and macOS ARM64 have suitable pinned ONNX Runtime distributions. The workflow builds them on matching native runners. Linux ARM64 and both Windows architectures are already committed from successful workflow artifacts. macOS ARM64 requires the `MACOSX_DEPLOYMENT_TARGET=13.4` setting because ONNX Runtime 1.31.0 emits objects targeting macOS 13.4. Missing target directories contain no placeholder files.
+Linux ARM64, Windows x64, Windows ARM64, and macOS ARM64 have suitable pinned ONNX Runtime distributions and are committed from successful workflow artifacts. macOS ARM64 requires `MACOSX_DEPLOYMENT_TARGET=13.4` because ONNX Runtime 1.31.0 emits objects targeting macOS 13.4. Intel macOS uses the separately packaged dynamic runtime. No placeholder executables are included.

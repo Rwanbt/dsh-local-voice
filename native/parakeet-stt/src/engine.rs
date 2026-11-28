@@ -64,14 +64,35 @@ impl ParakeetEngine {
     }
 
     pub fn load(&mut self, dir: &Path, threads: usize) -> Result<(), String> {
-        crate::onnx_runtime::ensure_compatible_runtime()?;
         eprintln!("[parakeet-stt] loading models from {}", dir.display());
 
-        let environment = ort::init()
-            .with_name("dsh-parakeet-stt")
-            .with_telemetry(false)
-            .build()
-            .map_err(|error| error.to_string())?;
+        #[cfg(feature = "dynamic")]
+        let environment = {
+            let executable = std::env::current_exe()
+                .map_err(|error| format!("resolve sidecar executable: {error}"))?;
+            let library = executable
+                .parent()
+                .ok_or_else(|| "sidecar executable has no parent directory".to_owned())?
+                .join("libonnxruntime.1.23.2.dylib");
+            let builder = ort::init_from(&library)
+                .map_err(|error| format!("load ONNX Runtime {}: {error}", library.display()))?;
+            crate::onnx_runtime::ensure_compatible_runtime()?;
+            builder
+                .with_name("dsh-parakeet-stt")
+                .with_telemetry(false)
+                .build()
+                .map_err(|error| error.to_string())?
+        };
+
+        #[cfg(not(feature = "dynamic"))]
+        let environment = {
+            crate::onnx_runtime::ensure_compatible_runtime()?;
+            ort::init()
+                .with_name("dsh-parakeet-stt")
+                .with_telemetry(false)
+                .build()
+                .map_err(|error| error.to_string())?
+        };
         self.preprocessor = Some(Self::make_session(
             &dir.join("nemo128.onnx"),
             threads,
