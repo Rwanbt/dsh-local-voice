@@ -48,7 +48,8 @@ test('voice components render accessible controls without a live browser', async
   const { registrations } = await loadClient();
   const status = store({
     stt: { available: true, name: 'Parakeet', modelDirectory: '/models/parakeet', maxDurationSeconds: 60 },
-    tts: { available: true, engine: 'phonon', model: 'hf://gradium/phonon-40m-multilingual' },
+    tts: { available: true, engine: 'phonon', model: 'hf://gradium/phonon-40m-multilingual', authConfigured: false },
+    setup: { parakeet: { phase: 'ready' }, phonon: { phase: 'auth_required' } },
   });
   const autoRead = store(false);
   const activeSession = store('session');
@@ -74,5 +75,6 @@ test('voice components render accessible controls without a live browser', async
   assert.match(answer, /aria-label="speak"/u);
   const settings = renderToStaticMarkup(React.createElement(registrations[2].component, common));
   assert.match(settings, />settings</u);
+  assert.match(settings, /data-quick-start/u);
   assert.match(settings, />licenseNote</u);
 });

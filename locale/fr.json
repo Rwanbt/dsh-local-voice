@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Voix locale",
-    "description": "Dictez dans DSH avec Parakeet local et écoutez les réponses grâce à des moteurs TTS interchangeables, dont Phonon 40m multilingue. Utilisez les boutons microphone et haut-parleur près du compositeur ou activez la lecture automatique. Les modèles restent sur l’hôte ; Android passe par la page authentifiée DSH Mobile. Les fichiers des modèles Parakeet et Phonon s’installent séparément ; les poids Phonon 40m sont sous licence CC BY-NC 4.0 non commerciale."
+    "description": "Dictée Parakeet locale et TTS interchangeable, dont Phonon 40m multilingue, avec binaires préconstruits Windows/macOS/Linux et démarrage rapide guidé. Installez les modèles, enregistrez un token Hugging Face, testez le microphone et lisez la dernière réponse depuis Plugins → Voix locale. Les modèles restent sur l’hôte ; Android passe par DSH Mobile authentifié. Les poids Phonon 40m sont sous licence CC BY-NC 4.0 non commerciale."
   }
 }

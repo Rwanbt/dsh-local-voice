@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "platforms": {
+    "linux-x64": {
+      "parakeet": {
+        "path": "bin/linux-x64/dsh-parakeet-stt",
+        "size": 24832376,
+        "sha256": "be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe"
+      },
+      "phonon": {
+        "path": "bin/linux-x64/ptts",
+        "size": 30282328,
+        "sha256": "ce13c258e01e1c2d6a153af786d5fbd5c7b7c5c9075a79353ca404af3edaf8a5"
+      }
+    },
+    "linux-arm64": {
+      "parakeet": null,
+      "phonon": {
+        "path": "bin/linux-arm64/ptts",
+        "size": 27081056,
+        "sha256": "8ddd6d46dc7001d3a7385c62c95f61a47d67334925c02360076c7708de816b6b"
+      }
+    },
+    "win32-x64": {
+      "parakeet": null,
+      "phonon": {
+        "path": "bin/win32-x64/ptts.exe",
+        "size": 21501440,
+        "sha256": "1bb9c7287d5c7c8d3eff0bacdba812c2c472bec5cbe4d84409d5305a15316108"
+      }
+    },
+    "darwin-x64": {
+      "parakeet": null,
+      "phonon": {
+        "path": "bin/darwin-x64/ptts",
+        "size": 26289744,
+        "sha256": "2f450e9461e442cf5d53aee577abb9a73f0342f5a08abdf3c67646ee248b9e03"
+      }
+    },
+    "darwin-arm64": {
+      "parakeet": null,
+      "phonon": {
+        "path": "bin/darwin-arm64/ptts",
+        "size": 25131552,
+        "sha256": "a8d2f2e47c3cfeae56caf1b50ba08904797bce7c9ba8bc010502d8d5cccf5432"
+      }
+    }
+  }
+}

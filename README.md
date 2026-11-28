@@ -22,7 +22,17 @@ Install the local directory through **Plugins → Add plugin**:
 
 The bundle composes DSH's experimental speech service with the local Parakeet provider. Disable the official **Voice Input** bundle if it is enabled: both provide a composer microphone and register the same speech service.
 
-The packaged binaries target Linux x86_64. On another platform, build the Rust sidecar and install `ptts`, then set `parakeetExecutable` and `ttsExecutable` to their absolute paths.
+Prebuilt binaries are selected automatically for the host OS and architecture. No Rust toolchain, Python installation or manual executable configuration is required for supported packages.
+
+## Quick start
+
+1. Open **Plugins → Local voice**.
+2. Click **Install Parakeet model**; the pinned model is downloaded and verified automatically.
+3. Accept the [Phonon 40m multilingual terms](https://huggingface.co/gradium/phonon-40m-multilingual), paste your Hugging Face token, and click **Verify and save token**.
+4. Click **Install and test Phonon**.
+5. Click **Test speech recognition**, allow the microphone, and speak for three seconds.
+
+The setup panel shows progress and actionable errors for each step. Parakeet loads automatically on later DSH starts.
 
 ## Models
 

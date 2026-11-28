@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Local voice",
-    "description": "Dictate into DSH with local Parakeet and read assistant answers with interchangeable TTS engines, including Phonon 40m multilingual. Use the microphone and speaker controls beside the composer, or enable automatic read-aloud. Models stay on the host; Android access uses the authenticated DSH Mobile page. Parakeet and Phonon model files must be installed separately, and Phonon 40m weights are non-commercial CC BY-NC 4.0."
+    "description": "Local Parakeet dictation and interchangeable TTS, including Phonon 40m multilingual, with prebuilt Windows/macOS/Linux binaries and a guided Quick Start. Install models, save a Hugging Face token, test the microphone and read the latest answer directly from Plugins → Local voice. Models stay on the host; Android uses the authenticated DSH Mobile page. Phonon 40m weights are non-commercial CC BY-NC 4.0."
   }
 }

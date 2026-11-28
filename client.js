@@ -24,6 +24,8 @@ window.__ModuleLoader__.load({
       firstDownload: 'First use downloads the model from Hugging Face and requires accepted terms plus HF_TOKEN or a saved login.',
       loadModel: 'Load Parakeet model', preparing: 'Loading model…', loadFailed: 'Model loading failed. Check the directory and retry.', retry: 'Retry', setupHint: 'Set parakeetModelDirectory in the bundle configuration, then load the model.',
       hfToken: 'Hugging Face token', hfTokenPlaceholder: 'hf_…', saveToken: 'Verify and save token', savingToken: 'Verifying…', tokenSaved: 'Hugging Face token saved for {account}.', tokenInvalid: 'Hugging Face rejected the token or verification is unavailable.',
+      testStt: 'Test speech recognition', testingStt: 'Speak for 3 seconds…', sttTestOk: 'Transcript: {text}', sttTestEmpty: 'No speech recognized. Check the microphone and try again.', sttTestFailed: 'Speech recognition test failed.',
+      quickStart: 'Quick start', quickStartHint: 'Install the local models and verify voice input in a few guided steps.', guidedSetup: 'Run guided setup', setupParakeet: 'Install Parakeet model', setupPhonon: 'Install and test Phonon', setupReady: 'Ready', setupInstalling: 'In progress', setupMissing: 'Not installed', setupFailed: 'Failed', setupAuthRequired: 'Hugging Face token required', quickStartTokenNeeded: 'Parakeet is ready. Save a Hugging Face token above to continue with Phonon 40m.', platform: 'Platform', executable: 'Executable', lastError: 'Last error',
       modelMissing: 'The Parakeet model is missing. Open Local voice settings to configure it.', modelAuthRequired: 'Phonon 40m requires Hugging Face authentication. Accept the model terms, then run hf auth login or set HF_TOKEN for DSH.', engineUnavailable: 'The selected speech engine is unavailable.', tooLarge: 'The recording or text exceeds the configured limit.', invalidAudio: 'The recorded audio is invalid. Please retry.', cancelled: 'The voice operation was cancelled.', statusFailed: 'Voice status could not be refreshed.',
     };
     const fr = {
@@ -41,6 +43,8 @@ window.__ModuleLoader__.load({
       firstDownload: 'La première utilisation télécharge le modèle depuis Hugging Face et exige l’acceptation des conditions ainsi que HF_TOKEN ou une session enregistrée.',
       loadModel: 'Charger le modèle Parakeet', preparing: 'Chargement du modèle…', loadFailed: 'Le chargement du modèle a échoué. Vérifiez le dossier et réessayez.', retry: 'Réessayer', setupHint: 'Définissez parakeetModelDirectory dans la configuration du bundle, puis chargez le modèle.',
       hfToken: 'Token Hugging Face', hfTokenPlaceholder: 'hf_…', saveToken: 'Vérifier et enregistrer', savingToken: 'Vérification…', tokenSaved: 'Token Hugging Face enregistré pour {account}.', tokenInvalid: 'Hugging Face a refusé le token ou la vérification est indisponible.',
+      testStt: 'Tester la reconnaissance vocale', testingStt: 'Parlez pendant 3 secondes…', sttTestOk: 'Transcription : {text}', sttTestEmpty: 'Aucune parole reconnue. Vérifiez le microphone et réessayez.', sttTestFailed: 'Le test de reconnaissance vocale a échoué.',
+      quickStart: 'Démarrage rapide', quickStartHint: 'Installez les modèles locaux et vérifiez la voix en quelques étapes guidées.', guidedSetup: 'Lancer l’installation guidée', setupParakeet: 'Installer le modèle Parakeet', setupPhonon: 'Installer et tester Phonon', setupReady: 'Prêt', setupInstalling: 'En cours', setupMissing: 'Non installé', setupFailed: 'Échec', setupAuthRequired: 'Token Hugging Face requis', quickStartTokenNeeded: 'Parakeet est prêt. Enregistrez un token Hugging Face ci-dessus pour continuer avec Phonon 40m.', platform: 'Plateforme', executable: 'Exécutable', lastError: 'Dernière erreur',
       modelMissing: 'Le modèle Parakeet est absent. Ouvrez les réglages Voix locale pour le configurer.', modelAuthRequired: 'Phonon 40m exige une authentification Hugging Face. Acceptez les conditions du modèle, puis exécutez hf auth login ou définissez HF_TOKEN pour DSH.', engineUnavailable: 'Le moteur vocal sélectionné est indisponible.', tooLarge: 'L’enregistrement ou le texte dépasse la limite configurée.', invalidAudio: 'L’audio enregistré est invalide. Veuillez réessayer.', cancelled: 'L’opération vocale a été annulée.', statusFailed: 'Impossible d’actualiser l’état vocal.',
     };
 
@@ -100,6 +104,9 @@ window.__ModuleLoader__.load({
 .${PREFIX}-message.${PREFIX}-feedback{white-space:pre-wrap;overflow:visible;text-overflow:clip;line-height:1.45;max-height:96px;overflow-y:auto}
 .${PREFIX}-auto-label{font-size:11px;color:var(--dsw-alias-label-tertiary);flex:none}
 .${PREFIX}-callout{padding:10px 12px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);line-height:1.5}
+.${PREFIX}-setup-step{display:grid;gap:8px;padding:10px 0;border-bottom:0.5px solid var(--dsw-alias-border-l1)}
+.${PREFIX}-setup-step:last-of-type{border-bottom:0}
+.${PREFIX}-progress{width:100%;height:6px;accent-color:var(--dsw-alias-state-business-primary)}
 .${PREFIX}-error{color:var(--dsw-alias-state-error-primary)}
 .${PREFIX}-inline{padding:0 10px;width:auto;min-width:32px;font:inherit;font-size:12px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px}
 .${PREFIX}-read-button{width:auto;min-height:34px;padding:0 12px;gap:7px;font:inherit;font-size:12px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px;white-space:nowrap}
@@ -479,6 +486,83 @@ window.__ModuleLoader__.load({
       }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'speaker', 16), h('span', null, label));
     }
 
+    function QuickStart({ t, status, refresh }) {
+      const voiceStatus = useStore(status);
+      const [running, setRunning] = useState(false);
+      const [feedback, setFeedback] = useState('');
+      const mountedRef = useRef(true);
+      useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+      }, []);
+      const setup = voiceStatus.setup;
+      const runStep = useCallback(async path => {
+        try {
+          await voiceFetch(path, { method: 'POST' });
+          await refresh();
+          for (let attempt = 0; attempt < 600; attempt++) {
+            if (!mountedRef.current) return false;
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            await refresh();
+            const current = status.getSnapshot().setup;
+            const phase = path.endsWith('/parakeet') ? current?.parakeet?.phase : current?.phonon?.phase;
+            if (phase !== 'installing') return phase === 'ready';
+          }
+          return false;
+        } catch {
+          if (mountedRef.current) setFeedback(t('setupFailed'));
+          return false;
+        }
+      }, [refresh, status, t]);
+      const guided = useCallback(async () => {
+        if (running) return;
+        setRunning(true); setFeedback('');
+        const current = status.getSnapshot();
+        if (current.setup?.parakeet?.phase !== 'ready') {
+          const ready = await runStep('/api/local-voice/setup/parakeet');
+          if (!ready) { if (mountedRef.current) setRunning(false); return; }
+        }
+        if (!status.getSnapshot().tts?.authConfigured) {
+          setFeedback(t('quickStartTokenNeeded'));
+          if (mountedRef.current) setRunning(false);
+          return;
+        }
+        const ready = await runStep('/api/local-voice/setup/phonon');
+        if (mountedRef.current) {
+          if (!ready) setFeedback(t('setupFailed'));
+          setRunning(false);
+        }
+      }, [runStep, running, status, t]);
+      if (!setup) return null;
+      const label = phase => phase === 'ready' ? t('setupReady')
+        : phase === 'installing' ? t('setupInstalling')
+          : phase === 'auth_required' ? t('setupAuthRequired')
+            : phase === 'failed' ? t('setupFailed') : t('setupMissing');
+      const step = (name, title, path) => h('div', { className: `${PREFIX}-setup-step`, key: name },
+        h('div', null,
+          h('strong', null, title),
+          h('span', { className: `${PREFIX}-note` }, ` · ${label(setup[name]?.phase)}`)),
+        setup[name]?.message && h('p', { className: `${PREFIX}-note` }, setup[name].message),
+        setup[name]?.phase === 'installing' && h('progress', {
+          className: `${PREFIX}-progress`, max: 100, value: Math.round((setup[name].progress || 0) * 100),
+        }),
+        h('button', {
+          type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`,
+          disabled: running || setup[name]?.phase === 'ready' || setup[name]?.phase === 'installing',
+          onClick: () => { if (!running) { setRunning(true); void runStep(path).finally(() => { if (mountedRef.current) setRunning(false); }); } },
+        }, name === 'parakeet' ? t('setupParakeet') : t('setupPhonon')));
+      return h('section', { className: `${PREFIX}-card`, 'data-quick-start': true },
+        h('h3', null, t('quickStart')),
+        h('p', { className: `${PREFIX}-note` }, t('quickStartHint')),
+        step('parakeet', t('stt'), '/api/local-voice/setup/parakeet'),
+        step('phonon', t('tts'), '/api/local-voice/setup/phonon'),
+        h('button', {
+          type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, disabled: running,
+          onClick: () => { void guided(); },
+        }, running ? icon('spinner', 14) : t('guidedSetup')),
+        feedback && h('p', { className: `${PREFIX}-note ${PREFIX}-error`, role: 'status' }, feedback));
+    }
+
     function VoiceSettings({ t, status, autoRead, sttLanguage, ttsLanguage, refresh, stopAuto }) {
       const voiceStatus = useStore(status);
       const automatic = useStore(autoRead);
@@ -491,9 +575,13 @@ window.__ModuleLoader__.load({
       const [token, setToken] = useState('');
       const [savingToken, setSavingToken] = useState(false);
       const [tokenFeedback, setTokenFeedback] = useState('');
+      const [sttTesting, setSttTesting] = useState(false);
+      const [sttFeedback, setSttFeedback] = useState('');
       const mountedRef = useRef(true);
       const abortRef = useRef(null);
       const testAudioRef = useRef(null);
+      const sttAbortRef = useRef(null);
+      const sttRecordingRef = useRef(null);
       const stopTest = useCallback(() => {
         latestSpeechRequest++;
         abortRef.current?.abort();
@@ -535,6 +623,8 @@ window.__ModuleLoader__.load({
         return () => {
           mountedRef.current = false;
           abortRef.current?.abort();
+          sttAbortRef.current?.abort();
+          void sttRecordingRef.current?.dispose();
           if (testAudioRef.current && activeAudio === testAudioRef.current) stopActiveAudio();
         };
       }, []);
@@ -566,6 +656,31 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setSavingToken(false);
         }
       }, [refresh, savingToken, t, token]);
+      const testStt = useCallback(async () => {
+        if (!voiceStatus.stt.available || sttTesting) return;
+        const controller = new AbortController();
+        sttAbortRef.current = controller;
+        const recording = new Recording(() => { if (sttRecordingRef.current === recording) sttRecordingRef.current = null; });
+        sttRecordingRef.current = recording;
+        setSttTesting(true); setSttFeedback(t('testingStt'));
+        try {
+          await recording.start();
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          const audio = await recording.stop(voiceStatus.stt.maxDurationSeconds || 60);
+          const response = await voiceFetch(`/api/local-voice/stt?language=${encodeURIComponent(recognitionLanguage)}`, {
+            method: 'POST', headers: { 'content-type': 'audio/wav' }, body: audio, signal: controller.signal,
+          });
+          const result = await response.json();
+          const text = String(result.text ?? '').trim();
+          setSttFeedback(text === '' ? t('sttTestEmpty') : t('sttTestOk', { text }));
+        } catch (error) {
+          if (!controller.signal.aborted) setSttFeedback(t(failureKey(error) === 'failed' ? 'sttTestFailed' : failureKey(error)));
+        } finally {
+          await recording.dispose();
+          if (sttRecordingRef.current === recording) sttRecordingRef.current = null;
+          if (mountedRef.current) setSttTesting(false);
+        }
+      }, [recognitionLanguage, sttTesting, t, voiceStatus.stt.available, voiceStatus.stt.maxDurationSeconds]);
       const languageName = code => {
         try {
           return typeof Intl !== 'undefined' && Intl.DisplayNames
@@ -578,14 +693,19 @@ window.__ModuleLoader__.load({
       const ttsState = voiceStatus.tts.available ? t('installed') : t('unavailable');
       return h('section', { className: `${PREFIX}-card` },
         h('h3', null, t('settings')),
+        h(QuickStart, { t, status, refresh }),
         voiceStatus.error && h('p', { className: `${PREFIX}-callout ${PREFIX}-error`, role: 'alert' },
           `${t('statusFailed')} ${voiceStatus.error}`,
           h('button', { type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, onClick: () => { void refresh(); } }, t('retry'))),
         h('dl', { className: `${PREFIX}-status` },
           h('dt', null, t('stt')), h('dd', null, `${sttState} · ${voiceStatus.stt.name ?? 'Parakeet'}`),
+          voiceStatus.platform && h('dt', null, t('platform')), voiceStatus.platform && h('dd', null, voiceStatus.platform),
           h('dt', null, `${t('model')} STT`), h('dd', null, voiceStatus.stt.modelDirectory || t('unavailable')),
+          voiceStatus.stt.executable && h('dt', null, t('executable')), voiceStatus.stt.executable && h('dd', null, voiceStatus.stt.executable),
           voiceStatus.stt.preparation?.message && h(React.Fragment, null,
             h('dt', null, t('status')), h('dd', null, voiceStatus.stt.preparation.message)),
+          voiceStatus.stt.preparation?.lastError && h(React.Fragment, null,
+            h('dt', null, t('lastError')), h('dd', null, voiceStatus.stt.preparation.lastError)),
           h('dt', null, t('tts')), h('dd', null, `${ttsState} · ${voiceStatus.tts.engine ?? '—'}`),
           voiceStatus.tts.reason && h('dt', null, t('status')), voiceStatus.tts.reason && h('dd', null, voiceStatus.tts.reason),
           h('dt', null, `${t('model')} TTS`), h('dd', null, voiceStatus.tts.model || '—')),
@@ -596,6 +716,13 @@ window.__ModuleLoader__.load({
             disabled: preparing || voiceStatus.stt.available || !voiceStatus.stt.modelDirectory,
             onClick: () => { void prepare(); },
           }, preparing ? icon('spinner', 14) : t('loadModel'))),
+        h('div', { className: `${PREFIX}-field` },
+          h('button', {
+            type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`,
+            disabled: sttTesting || !voiceStatus.stt.available, 'aria-busy': sttTesting,
+            onClick: () => { void testStt(); },
+          }, sttTesting ? icon('spinner', 14) : t('testStt'))),
+        sttFeedback && h('p', { className: `${PREFIX}-note`, role: 'status' }, sttFeedback),
         voiceStatus.tts.engine === 'phonon' && String(voiceStatus.tts.model || '').startsWith('hf://') && !voiceStatus.tts.authConfigured
           && h(React.Fragment, null,
             h('label', { className: `${PREFIX}-field` },

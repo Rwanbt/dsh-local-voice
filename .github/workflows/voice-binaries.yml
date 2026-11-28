@@ -1,0 +1,227 @@
+name: Voice binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/voice-binaries.yml
+      - native/parakeet-stt/**
+      - scripts/fetch-phonon-binaries.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-binaries-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_NET_RETRY: 3
+  ORT_PREFER_DYNAMIC: "0"
+
+jobs:
+  validate:
+    name: Validate and fetch Phonon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check pinned ONNX Runtime configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const manifest = readFileSync('native/parakeet-stt/Cargo.toml', 'utf8');
+          const required = [
+            /ort\s*=\s*\{[^}]*version\s*=\s*"=2\.0\.0-rc\.15"/s,
+            /"download-binaries"/,
+            /"tls-rustls"/,
+            /"api-23"/,
+          ];
+          for (const pattern of required) {
+            if (!pattern.test(manifest)) {
+              throw new Error(`Cargo.toml does not satisfy required ort configuration: ${pattern}`);
+            }
+          }
+          if (manifest.includes('"tls-native"')) {
+            throw new Error('Cargo.toml must use tls-rustls, not tls-native');
+          }
+          NODE
+
+      - name: Check Phonon fetch script syntax
+        run: node --check scripts/fetch-phonon-binaries.mjs
+
+      - name: Fetch and verify all official Phonon 0.7.1 CLI archives
+        run: node scripts/fetch-phonon-binaries.mjs
+
+      - name: Smoke test Linux Phonon CLI
+        run: |
+          set -euo pipefail
+          test "$(bin/linux-x64/ptts --version)" = "ptts 0.7.1"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check Rust formatting
+        run: cargo fmt --check --manifest-path native/parakeet-stt/Cargo.toml
+
+      - name: Run native Rust tests
+        run: cargo test --locked --manifest-path native/parakeet-stt/Cargo.toml
+
+      - name: Upload verified Phonon CLI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: phonon-0.7.1
+          if-no-files-found: error
+          retention-days: 90
+          path: |
+            bin/*/ptts
+            bin/*/ptts.exe
+            bin/*/LICENSE-APACHE
+            bin/*/LICENSE-MIT
+
+  parakeet:
+    name: Parakeet ${{ matrix.target }}
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.optional }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            key: linux-x64
+            runner: ubuntu-24.04
+            optional: false
+          - target: aarch64-unknown-linux-gnu
+            key: linux-arm64
+            runner: ubuntu-24.04-arm
+            optional: false
+          - target: x86_64-pc-windows-msvc
+            key: win32-x64
+            runner: windows-2022
+            optional: false
+          - target: aarch64-pc-windows-msvc
+            key: win32-arm64
+            runner: windows-11-arm
+            optional: true
+          - target: x86_64-apple-darwin
+            key: darwin-x64
+            runner: macos-15-intel
+            optional: true
+          - target: aarch64-apple-darwin
+            key: darwin-arm64
+            runner: macos-15
+            optional: false
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust and target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Report unavailable Intel macOS ONNX Runtime distribution
+        if: matrix.target == 'x86_64-apple-darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error::ort-sys 2.0.0-rc.15 ships no x86_64-apple-darwin ONNX Runtime 1.31.0 distribution; static linking cannot be completed without a user-provided ORT_LIB_PATH build."
+          exit 1
+
+      - name: Build release sidecar
+        run: >-
+          cargo build --release --locked
+          --manifest-path native/parakeet-stt/Cargo.toml
+          --target ${{ matrix.target }}
+
+      - name: Package platform binary
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          PLATFORM_KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          extension=""
+          case "$TARGET" in
+            *windows-*) extension=".exe" ;;
+          esac
+          source="native/parakeet-stt/target/$TARGET/release/dsh-parakeet-stt$extension"
+          destination="bin/$PLATFORM_KEY/dsh-parakeet-stt$extension"
+          test -s "$source"
+          mkdir -p "bin/$PLATFORM_KEY"
+          cp "$source" "$destination"
+          chmod 0755 "$destination"
+          bytes=$(wc -c < "$destination" | tr -d '[:space:]')
+          test "$bytes" -gt 1000000
+          printf 'Packaged %s (%s bytes)\n' "$destination" "$bytes"
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$destination"
+          else
+            shasum -a 256 "$destination"
+          fi
+          case "$TARGET" in
+            *linux-*)
+              dependencies=$(ldd "$destination")
+              case "$dependencies" in
+                *onnxruntime*)
+                  echo "::error::ONNX Runtime was not linked statically"
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *apple-darwin)
+              dependencies=$(otool -L "$destination")
+              case "$dependencies" in
+                *onnxruntime*)
+                  echo "::error::ONNX Runtime was not linked statically"
+                  exit 1
+                  ;;
+              esac
+              ;;
+          esac
+
+      - name: Smoke test packaged sidecar
+        shell: bash
+        env:
+          PLATFORM_KEY: ${{ matrix.key }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          extension=""
+          case "$TARGET" in
+            *windows-*) extension=".exe" ;;
+          esac
+          binary="bin/$PLATFORM_KEY/dsh-parakeet-stt$extension"
+          set +e
+          "$binary" >sidecar.stdout 2>sidecar.stderr
+          status=$?
+          set -e
+          test "$status" -eq 1
+          test ! -s sidecar.stdout
+          printf 'Expected no-argument failure: '
+          tr -d '\r\n' < sidecar.stderr
+          printf '\n'
+
+      - name: Upload Parakeet release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-parakeet-stt-${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 90
+          path: bin/${{ matrix.key }}/dsh-parakeet-stt*

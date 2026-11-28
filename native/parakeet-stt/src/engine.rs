@@ -9,6 +9,7 @@
 
 use ndarray::{Array1, Array2, Array3, ArrayD, Axis, IxDyn};
 use ort::{
+    environment::Environment,
     ep::CPU,
     session::{builder::GraphOptimizationLevel, Session},
     value::TensorRef,
@@ -39,8 +40,12 @@ impl ParakeetEngine {
         }
     }
 
-    fn make_session(path: &Path, threads: usize) -> Result<Session, String> {
-        Session::builder()
+    fn make_session(
+        path: &Path,
+        threads: usize,
+        environment: &Environment,
+    ) -> Result<Session, String> {
+        Session::builder(environment)
             .map_err(|e| e.to_string())?
             .with_config_entry("session.log_severity_level", "3")
             .map_err(|e| e.to_string())?
@@ -62,14 +67,25 @@ impl ParakeetEngine {
         crate::onnx_runtime::ensure_compatible_runtime()?;
         eprintln!("[parakeet-stt] loading models from {}", dir.display());
 
-        self.preprocessor = Some(Self::make_session(&dir.join("nemo128.onnx"), threads)?);
+        let environment = ort::init()
+            .with_name("dsh-parakeet-stt")
+            .with_telemetry(false)
+            .build()
+            .map_err(|error| error.to_string())?;
+        self.preprocessor = Some(Self::make_session(
+            &dir.join("nemo128.onnx"),
+            threads,
+            &environment,
+        )?);
         self.encoder = Some(Self::make_session(
             &dir.join("encoder-model.int8.onnx"),
             threads,
+            &environment,
         )?);
         self.decoder_joint = Some(Self::make_session(
             &dir.join("decoder_joint-model.int8.onnx"),
             threads,
+            &environment,
         )?);
 
         let path = dir.join("vocab.txt");
