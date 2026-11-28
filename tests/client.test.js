@@ -97,7 +97,8 @@ test('voice components render accessible controls without a live browser', async
 test('client streaming path uses PCM16 HTTP chunks and keeps previews separate from final insertion', async () => {
   const { source } = await loadClient();
   assert.match(source, /AudioWorkletNode/u);
-  assert.match(source, /sampleRate \/ 16000/u);
+  assert.match(source, /rate \/ 16000/u);
+  assert.match(source, /createScriptProcessor/u);
   assert.match(source, /api\/local-voice\/stt\/stream/u);
   assert.match(source, /api\/local-voice\/stt\/chunk/u);
   assert.match(source, /api\/local-voice\/stt\/cancel/u);
@@ -109,8 +110,11 @@ test('client streaming path uses PCM16 HTTP chunks and keeps previews separate f
 });
 
 function loadWorklet(source, rate = 48000) {
-  const match = source.match(/const PCM_WORKLET = `([\s\S]*?)`;/u);
-  assert.ok(match, 'PCM worklet source is present');
+  const start = source.indexOf('    class PcmResampler {');
+  const end = source.indexOf('    function encodePcmWave', start);
+  assert.ok(start >= 0 && end > start, 'PCM resampler and worklet source are present');
+  const build = { Float32Array, Int16Array, Math, Number };
+  vm.runInNewContext(`${source.slice(start, end)}\nglobalThis.PCM_WORKLET = PCM_WORKLET;`, build, { filename: 'pcm-worklet-build.js' });
   let Processor;
   const messages = [];
   class FakeProcessor {
@@ -118,7 +122,7 @@ function loadWorklet(source, rate = 48000) {
       this.port = { postMessage: value => messages.push(value) };
     }
   }
-  vm.runInNewContext(match[1], {
+  vm.runInNewContext(build.PCM_WORKLET, {
     AudioWorkletProcessor: FakeProcessor,
     sampleRate: rate,
     Int16Array,
@@ -128,6 +132,210 @@ function loadWorklet(source, rate = 48000) {
   }, { filename: 'pcm-worklet.js' });
   return { processor: new Processor(), messages };
 }
+
+test('PcmResampler produces identical output for 128 and 4096 sample blocks', async () => {
+  const { source } = await loadClient();
+  const match = source.match(/    class PcmResampler \{[\s\S]*?\n    \}\n\n    const PCM_WORKLET_BODY/u);
+  assert.ok(match);
+  const context = { Float32Array, Int16Array, Math, Number };
+  vm.runInNewContext(`${match[0].replace(/\n\n    const PCM_WORKLET_BODY$/u, '')}\nglobalThis.PcmResampler = PcmResampler;`, context);
+  const run = size => {
+    const resampler = new context.PcmResampler(48000);
+    const output = [];
+    const input = new Float32Array(size);
+    for (let at = 0; at < 48000; at += size) {
+      const count = Math.min(size, 48000 - at);
+      for (let index = 0; index < count; index++) input[index] = Math.sin(2 * Math.PI * 440 * (at + index) / 48000);
+      resampler.push(input.subarray(0, count), samples => output.push(...samples));
+    }
+    resampler.finish(samples => output.push(...samples));
+    return Int16Array.from(output);
+  };
+  const small = run(128);
+  const large = run(4096);
+  assert.equal(small.length, 16000);
+  assert.equal(large.length, 16000);
+  assert.deepEqual(large, small);
+});
+
+test('worklet runtime failure switches to ScriptProcessor without losing capture', async () => {
+  const { source } = await loadClient();
+  const start = source.indexOf('    class Recording {');
+  const end = source.indexOf('    class StreamingUploader', start);
+  const resampler = source.match(/    class PcmResampler \{[\s\S]*?\n    \}\n\n    const PCM_WORKLET_BODY/u);
+  const workletSource = source.match(/    const PCM_WORKLET_BODY = `[\s\S]*?`;\n    const PCM_WORKLET = [^\n]+/u);
+  assert.ok(resampler && workletSource);
+  const modes = [];
+  const context = {
+    sampleRate: 48000,
+    audioWorklet: { addModule: async () => {} },
+    resume: async () => {},
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    createScriptProcessor: () => ({ connect() {}, disconnect() {}, onaudioprocess: null }),
+    createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+    destination: {},
+    close: async () => {},
+  };
+  const worklet = { port: { postMessage() {} }, connect() {}, disconnect() {}, onerror: null };
+  const stream = { getTracks: () => [{ stop() {}, addEventListener() {} }] };
+  const sandbox = {
+    AudioWorkletNode: function () { return worklet; },
+    MediaRecorder: undefined,
+    navigator: { mediaDevices: { getUserMedia: async () => stream }, wakeLock: undefined },
+    window: { AudioContext: function () { return context; } },
+    AbortController, Int16Array, Float32Array, Uint8Array, DataView, Math, Number, ArrayBuffer,
+    encodePcmWave: () => new Uint8Array(100), encodeWave: () => new Uint8Array(),
+    OfflineAudioContext: undefined, Blob, URL, setTimeout, clearTimeout, console,
+  };
+  vm.runInNewContext(`${resampler[0].replace(/\n\n    const PCM_WORKLET_BODY$/u, '')}\n${workletSource[0]}\n${source.slice(start, end)}\nglobalThis.Recording = Recording;`, sandbox);
+  const recording = new sandbox.Recording(() => {}, () => {}, () => { throw new Error('capture should recover'); }, mode => modes.push(mode));
+  await recording.start();
+  assert.equal(recording.mode, 'worklet');
+  worklet.onerror();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(recording.mode, 'script');
+  assert.deepEqual(modes, ['worklet', 'script']);
+  await recording.stop(1);
+});
+
+test('wake lock requested during disposal is still released', async () => {
+  const { source } = await loadClient();
+  const start = source.indexOf('    class Recording {');
+  const end = source.indexOf('    class StreamingUploader', start);
+  const resampler = source.match(/    class PcmResampler \{[\s\S]*?\n    \}\n\n    const PCM_WORKLET_BODY/u);
+  assert.ok(resampler);
+  let release;
+  const wake = new Promise(resolve => { release = resolve; });
+  let released = 0;
+  const context = {
+    sampleRate: 48000,
+    resume: async () => {},
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    createScriptProcessor: () => ({ connect() {}, disconnect() {}, onaudioprocess: null }),
+    createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+    destination: {}, close: async () => {},
+  };
+  const stream = { getTracks: () => [{ stop() {}, addEventListener() {} }] };
+  const sandbox = {
+    AudioContext: function () { return context; },
+    MediaRecorder: undefined,
+    navigator: { mediaDevices: { getUserMedia: async () => stream }, wakeLock: { request: () => wake } },
+    window: { AudioContext: function () { return context; } },
+    AbortController, Int16Array, Float32Array, Uint8Array, DataView, Math, Number, ArrayBuffer,
+    encodePcmWave: () => new Uint8Array(100), encodeWave: () => new Uint8Array(),
+    OfflineAudioContext: undefined, Blob, URL, setTimeout, clearTimeout, console,
+  };
+  vm.runInNewContext(`${resampler[0].replace(/\n\n    const PCM_WORKLET_BODY$/u, '')}\n${source.slice(start, end)}\nglobalThis.Recording = Recording;`, sandbox);
+  const recording = new sandbox.Recording(() => {}, () => {});
+  const starting = recording.start();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const disposing = recording.dispose();
+  release({ release: async () => { released += 1; } });
+  await starting;
+  await disposing;
+  assert.equal(released, 1);
+});
+
+test('ScriptProcessor fallback emits PCM16 frames with the shared resampler', async () => {
+  const { source } = await loadClient();
+  const start = source.indexOf('    class Recording {');
+  const end = source.indexOf('    class StreamingUploader', start);
+  const resampler = source.match(/    class PcmResampler \{[\s\S]*?\n    \}\n\n    const PCM_WORKLET_BODY/u);
+  assert.ok(resampler);
+  const chunks = [];
+  const context = {
+    sampleRate: 48000,
+    resume: async () => {},
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+    createScriptProcessor: () => ({ connect() {}, disconnect() {}, onaudioprocess: null }),
+    createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+    destination: {},
+    close: async () => {},
+  };
+  const stream = { getTracks: () => [{ stop() {}, addEventListener() {} }] };
+  const sandbox = {
+    PcmResampler: undefined,
+    AudioContext: function () { return context; },
+    MediaRecorder: undefined,
+    navigator: { mediaDevices: { getUserMedia: async () => stream }, wakeLock: undefined },
+    window: { AudioContext: function () { return context; } },
+    AbortController, Int16Array, Float32Array, Uint8Array, DataView, Math, Number, ArrayBuffer,
+    encodePcmWave: chunksToEncode,
+    encodeWave: () => new Uint8Array(),
+    OfflineAudioContext: undefined,
+    Blob, URL,
+    setTimeout, clearTimeout,
+    console,
+  };
+  function chunksToEncode(items) { chunks.push(items); return new Uint8Array(44 + items.reduce((sum, item) => sum + item.length, 0) * 2); }
+  vm.runInNewContext(`${resampler[0].replace(/\n\n    const PCM_WORKLET_BODY$/u, '')}\n${source.slice(start, end)}\nglobalThis.Recording = Recording;`, sandbox);
+  const recording = new sandbox.Recording(() => {}, samples => chunks.push(samples));
+  await recording.start();
+  assert.equal(recording.mode, 'script');
+  const input = new Float32Array(4096); input.fill(0.5);
+  recording.processor.onaudioprocess({ inputBuffer: { getChannelData: () => input } });
+  recording.processor.onaudioprocess({ inputBuffer: { getChannelData: () => input } });
+  assert.ok(chunks.length > 0);
+  assert.ok(chunks[0] instanceof Int16Array || ArrayBuffer.isView(chunks[0]));
+  await recording.stop(1);
+});
+
+function loadRecorderPreviewer(source, voiceFetch) {
+  const start = source.indexOf('    class RecorderPreviewer {');
+  const end = source.indexOf('    function linkedSignal', start);
+  const signalStart = source.indexOf('    function linkedSignal');
+  const signalEnd = source.indexOf('    async function voiceFetch', signalStart);
+  assert.ok(start >= 0 && end > start && signalEnd > signalStart);
+  const context = { voiceFetch, AbortController, AbortSignal, encodeURIComponent, setInterval, clearInterval, console };
+  vm.runInNewContext(`${source.slice(signalStart, signalEnd)}\n${source.slice(start, end)}\nglobalThis.RecorderPreviewer = RecorderPreviewer;`, context);
+  return context.RecorderPreviewer;
+}
+
+test('MediaRecorder preview sends growing WAV snapshots and ignores stale results', async () => {
+  const { source } = await loadClient();
+  const calls = [];
+  const partials = [];
+  const Previewer = loadRecorderPreviewer(source, async (path, options) => {
+    calls.push({ path, options, bytes: options.body.length });
+    return { json: async () => ({ text: `preview ${calls.length}` }) };
+  });
+  let count = 1;
+  const recording = { preview: async () => ({ audio: new Uint8Array(44 + count * 3200), chunkCount: count }) };
+  const previewer = new Previewer(recording, 'fr', 60, text => partials.push(text), () => {}, new AbortController().signal);
+  await previewer.tick();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(partials, ['preview 1']);
+  await previewer.tick();
+  assert.equal(calls.length, 1);
+  count = 2;
+  await previewer.tick();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(partials, ['preview 1', 'preview 2']);
+  previewer.cancel();
+});
+
+test('MediaRecorder preview cancellation aborts an in-flight request', async () => {
+  const { source } = await loadClient();
+  let requestSignal;
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const Previewer = loadRecorderPreviewer(source, async (_path, options) => {
+    requestSignal = options.signal;
+    await pending;
+    return { json: async () => ({ text: 'late' }) };
+  });
+  const recording = { preview: async () => ({ audio: new Uint8Array(100), chunkCount: 1 }) };
+  const partials = [];
+  const previewer = new Previewer(recording, 'fr', 60, text => partials.push(text), () => {}, new AbortController().signal);
+  const ticking = previewer.tick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const cancelled = previewer.cancel();
+  assert.equal(requestSignal.aborted, true);
+  release();
+  await cancelled;
+  await ticking;
+  assert.deepEqual(partials, []);
+});
 
 test('PCM worklet resamples 48 kHz to 16 kHz and flushes the final remainder', async () => {
   const { source } = await loadClient();

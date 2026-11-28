@@ -39,9 +39,9 @@ The setup panel shows progress and actionable errors for each step. Parakeet loa
 
 ## Real-time speech to text
 
-Click the microphone and speak. While recording, the control expands under the composer and displays a live transcript. Audio is captured as mono PCM16, resampled to 16 kHz in an `AudioWorklet` in 100 ms frames, then uploaded in ordered batches to the authenticated DSH host. The first provisional transcript is requested after one second, then every two seconds up to 15 seconds and every ten seconds thereafter. Press **Stop** to run the final transcription over the complete recording; only that final text is inserted into the draft.
+Click the microphone and speak. While recording, the control expands under the composer and displays a live transcript. Audio is captured as mono PCM16 and resampled to 16 kHz in 100 ms frames, then uploaded in ordered batches to the authenticated DSH host. The preferred capture path uses `AudioWorklet`; Android WebViews without it use the deprecated but widely available `ScriptProcessorNode` with the same FIR resampler. The first provisional transcript is requested after one second, then every two seconds up to 15 seconds and every ten seconds thereafter. Press **Stop** to run the final transcription over the complete recording; only that final text is inserted into the draft.
 
-Parakeet is a batch model: these live hypotheses are periodic re-transcriptions of the captured prefix, the same preview approach used by Murmure and Unifia's Parakeet dictation, not native token-by-token streaming. If `AudioWorklet` is unavailable, the plugin uses the existing `MediaRecorder` path. If the streaming connection fails, it sends the locally retained complete WAV through the existing batch route. In both cases, final transcription still works.
+Parakeet is a batch model: these live hypotheses are periodic re-transcriptions of the captured prefix, the same preview approach used by Murmure and Unifia's Parakeet dictation, not native token-by-token streaming. If neither `AudioWorklet` nor `ScriptProcessorNode` is available, the plugin keeps `MediaRecorder` and requests provisional full-prefix WAV transcriptions every 1.5 seconds, while retaining the same complete-recording final pass. If the streaming connection fails, it sends the locally retained complete WAV through the existing batch route. In both cases, final transcription still works.
 
 The stream is memory-only and bounded by the configured duration and byte limits. Stop and cancel abort it immediately, an in-flight disconnect aborts it, inactive sessions expire after 45 seconds, and plugin unload disposes every session. It uses ordinary same-origin HTTP requests, so DSH Mobile does not need an additional WebSocket allowlist entry.
 
@@ -59,7 +59,7 @@ In **Plugins → Local voice**, the **Voice** selector shows only voices matchin
 4. If the test reports no speech, check the selected system microphone and browser permission. On Android, use the paired DSH Mobile HTTPS page rather than a plain HTTP address.
 5. If Phonon fails, confirm the model terms were accepted and the token field shows a successful verification. The first model download can take several minutes.
 
-The settings panel exposes the detected platform, executable path, model directory, setup phase and last STT error so failures can be diagnosed without reading logs.
+The settings panel exposes the detected platform, executable path, model directory, setup phase and last STT error so failures can be diagnosed without reading logs. During recording, the expanded microphone row also displays the active capture mode (`AudioWorklet`, WebView-compatible PCM or MediaRecorder previews).
 
 ## Models
 
