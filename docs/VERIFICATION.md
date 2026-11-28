@@ -22,7 +22,9 @@ Verified on 2026-11-28 (Europe/Paris).
 - Bundle installed through Plugin Manager; `include:local-voice` and `include:speech-to-text` are active.
 - `GET /api/local-voice/status`: HTTP 200 with Parakeet `ready` and Phonon engine installed.
 - `POST /api/local-voice/prepare`: HTTP 200; real Parakeet weights loaded in about 2.6 s.
+- Automatic Parakeet preparation on plugin activation: verified `ready` after reactivation without a manual prepare call.
 - Real French fixture transcription through `/api/local-voice/stt`: HTTP 200, expected transcript, 0.856 s inference.
+- Phonon TTS pipeline with the public `gradium/phonon-31m-en` model: generated a valid 24 kHz mono PCM16 WAV (119,084 bytes) in 0.46 s for 2.48 s of speech.
 - Phonon 40m without Hugging Face authentication: stable `model_auth_required` classification (gated model).
 - Invalid token submission to `/api/local-voice/hf-token`: HTTP 400 with stable `model_auth_failed`; token cache writes are unit-tested with mode `0600`.
 - Invalid WAV and invalid `/speak` requests: HTTP 400 with stable `invalid_audio` / `invalid_request` codes.
