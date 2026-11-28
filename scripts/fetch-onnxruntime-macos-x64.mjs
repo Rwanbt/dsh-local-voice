@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,12 +24,15 @@ try {
     expectedSha256: SHA256,
     timeoutMs: 10 * 60_000,
   });
-  await mkdir(OUTPUT, { recursive: true });
+  const staging = join(temporary, 'extracted');
   await extractZip(await readFile(wheel), {
-    directory: OUTPUT,
+    directory: staging,
     select: entry => entry.name === LIBRARY || entry.name === LICENSE,
     targetName: entry => entry.name === LICENSE ? 'LICENSE-ONNXRUNTIME' : basename(entry.name),
   });
+  await mkdir(OUTPUT, { recursive: true });
+  await copyFile(join(staging, basename(LIBRARY)), join(OUTPUT, basename(LIBRARY)));
+  await copyFile(join(staging, 'LICENSE-ONNXRUNTIME'), join(OUTPUT, 'LICENSE-ONNXRUNTIME'));
   console.log(`Installed Intel macOS ONNX Runtime 1.23.2 in ${OUTPUT}`);
 } finally {
   await import('node:fs/promises').then(fs => fs.rm(temporary, { recursive: true, force: true }));
