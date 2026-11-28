@@ -9,6 +9,7 @@ on:
       - .github/workflows/voice-binaries.yml
       - native/parakeet-stt/**
       - scripts/fetch-phonon-binaries.mjs
+      - scripts/fetch-onnxruntime-macos-x64.mjs
 
 permissions:
   contents: read
