@@ -40,7 +40,6 @@ test('client module loads and registers composer, answer and settings surfaces',
   assert.deepEqual(registrations.map(item => [item.name, item.id ?? item.key]), [
     ['conversation.input.activity', 'local-voice'],
     ['conversation.chat.assistant-actions', 'local-voice-speak'],
-    ['conversation.composer.dock', 'local-voice-dock'],
     ['plugins.bundle.config', '@local/dsh-voice'],
   ]);
 });
@@ -75,13 +74,10 @@ test('voice components render accessible controls without a live browser', async
     ...common, sessionId: 'session', messageId: 'message',
   }));
   assert.match(answer, /aria-label="speak"/u);
-  const dock = renderToStaticMarkup(React.createElement(registrations[2].component, {
-    ...common, sessionId: 'session',
-  }));
-  assert.match(dock, /data-voice-dock/u);
-  assert.match(dock, /aria-label="readLatest"/u);
-  assert.match(dock, /aria-label="autoDevice"/u);
-  const settings = renderToStaticMarkup(React.createElement(registrations[3].component, common));
+  assert.match(answer, /aria-label="autoDevice"/u);
+  assert.match(answer, /aria-pressed="false"/u);
+  assert.match(answer, />A</u);
+  const settings = renderToStaticMarkup(React.createElement(registrations[2].component, common));
   assert.match(settings, />settings</u);
   assert.match(settings, /data-quick-start/u);
   assert.match(settings, />licenseNote</u);
