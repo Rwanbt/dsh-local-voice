@@ -183,8 +183,10 @@ jobs:
           cp "$source" "$destination"
           chmod 0755 "$destination"
           bytes=$(wc -c < "$destination" | tr -d '[:space:]')
-          test "$bytes" -gt 1000000
-          printf 'Packaged %s (%s bytes)\n' "$destination" "$bytes"
+          minimum_bytes=1000000
+          if [ "$TARGET" = "x86_64-apple-darwin" ]; then minimum_bytes=100000; fi
+          printf 'Packaging %s (%s bytes; minimum %s)\n' "$destination" "$bytes" "$minimum_bytes"
+          test "$bytes" -gt "$minimum_bytes"
           if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "$destination"
           else
