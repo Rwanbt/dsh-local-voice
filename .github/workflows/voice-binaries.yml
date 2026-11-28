@@ -22,6 +22,8 @@ env:
   CARGO_INCREMENTAL: 0
   CARGO_NET_RETRY: 3
   ORT_PREFER_DYNAMIC: "0"
+  # ONNX Runtime 1.31.0 macOS objects require macOS 13.4 or newer.
+  MACOSX_DEPLOYMENT_TARGET: "13.4"
 
 jobs:
   validate:

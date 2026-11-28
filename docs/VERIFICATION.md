@@ -7,20 +7,23 @@ Verified on 2026-11-28 (Europe/Paris).
 - DSH `0.2.2-rc.5`, Desktop profile, Linux x86_64.
 - Node `v24.21.0`.
 - Rust `1.95.0`, Cargo `1.95.0`.
-- Parakeet sidecar: `ort = 2.0.0-rc.13`, API 23, ONNX Runtime 1.28.0, `tls-rustls`.
-- Phonon CLI `0.7.1`, official Linux archive SHA-256 verified.
+- Parakeet sidecar: `ort = 2.0.0-rc.15`, API 23, ONNX Runtime 1.31.0, `tls-rustls`.
+- Phonon CLI `0.7.1`; official archives verified for Linux x64/ARM64, Windows x64 and macOS x64/ARM64.
+- Prebuilt Parakeet sidecars committed for Linux x64/ARM64 and Windows x64/ARM64; macOS ARM64 workflow retried with deployment target 13.4.
 
 ## Executed checks
 
 - `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`: exit 0.
-- `node --test tests/*.test.js`: **9 passed, 0 failed**. Covers WAV validation, Markdown cleanup, bounded subprocess cancellation, command TTS, persistent Parakeet worker protocol, client slot registration, server-rendered component markup and private Hugging Face token storage.
+- `node --test tests/*.test.js`: **28 passed, 0 failed**. Covers safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
-- Packaged Parakeet binary SHA-256: `fc6edad953b747fd6b552424465fe725ad14b72d7f7293536fccae1946e45c1c`.
+- Linux x64 Parakeet binary SHA-256: `be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe`.
 - `ldd` on the Parakeet binary: only standard host C/C++ runtime libraries; ONNX Runtime is statically linked.
 - Bundle installed through Plugin Manager; `include:local-voice` and `include:speech-to-text` are active.
-- `GET /api/local-voice/status`: HTTP 200 with Parakeet `ready` and Phonon engine installed.
+- `GET /api/local-voice/status`: HTTP 200 with platform diagnostics, Parakeet `ready`, and guided setup status.
+- `POST /api/local-voice/setup/parakeet`: HTTP 202; idempotent ready state for the installed verified model.
+- `POST /api/local-voice/setup/phonon`: HTTP 202; progresses to `auth_required` without a Hugging Face token.
 - `POST /api/local-voice/prepare`: HTTP 200; real Parakeet weights loaded in about 2.6 s.
 - Automatic Parakeet preparation on plugin activation: verified `ready` after reactivation without a manual prepare call.
 - Real French fixture transcription through `/api/local-voice/stt`: HTTP 200, expected transcript, 0.856 s inference.

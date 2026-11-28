@@ -38,9 +38,9 @@ No model weights, checkpoints, voices, README files, or placeholder executables 
 | Platform key | Rust target | Parakeet sidecar | Phonon 0.7.1 CLI |
 | --- | --- | --- | --- |
 | `linux-x64` | `x86_64-unknown-linux-gnu` | Built, tested, and committed as [dsh-parakeet-stt](../bin/linux-x64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-x64/ptts) |
-| `linux-arm64` | `aarch64-unknown-linux-gnu` | Workflow target; not built on this x64 host | Downloaded, verified, and committed as [ptts](../bin/linux-arm64/ptts) |
-| `win32-x64` | `x86_64-pc-windows-msvc` | Workflow target; requires the Windows MSVC runner | Downloaded, verified, and committed as [ptts.exe](../bin/win32-x64/ptts.exe) |
-| `win32-arm64` | `aarch64-pc-windows-msvc` | Optional workflow target; see limitations | No official Phonon 0.7.1 Windows ARM64 archive exists |
+| `linux-arm64` | `aarch64-unknown-linux-gnu` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/linux-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-arm64/ptts) |
+| `win32-x64` | `x86_64-pc-windows-msvc` | Built by GitHub Actions and committed as [dsh-parakeet-stt.exe](../bin/win32-x64/dsh-parakeet-stt.exe) | Downloaded, verified, and committed as [ptts.exe](../bin/win32-x64/ptts.exe) |
+| `win32-arm64` | `aarch64-pc-windows-msvc` | Built successfully by the optional GitHub Actions job and committed as [dsh-parakeet-stt.exe](../bin/win32-arm64/dsh-parakeet-stt.exe) | No official Phonon 0.7.1 Windows ARM64 archive exists |
 | `darwin-x64` | `x86_64-apple-darwin` | Blocked by the pinned `ort-sys` distribution; no binary committed | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
 | `darwin-arm64` | `aarch64-apple-darwin` | Workflow target; requires the Apple Silicon runner | Downloaded, verified, and committed as [ptts](../bin/darwin-arm64/ptts) |
 
@@ -161,4 +161,4 @@ The pinned `ort-sys` table does contain an `aarch64-pc-windows-msvc` ONNX Runtim
 
 ### Other cross-built Parakeet targets
 
-Linux ARM64, Windows x64, and macOS ARM64 have suitable pinned ONNX Runtime distributions, but they were not compiled on this Linux x64 host because the native ARM64 C/C++ toolchain, MSVC SDK, and Apple SDK/linker are unavailable. The workflow builds them on matching native runners. Until such a run succeeds, only Linux x64 Parakeet is committed; missing target directories contain no placeholder files.
+Linux ARM64, Windows x64, Windows ARM64, and macOS ARM64 have suitable pinned ONNX Runtime distributions. The workflow builds them on matching native runners. Linux ARM64 and both Windows architectures are already committed from successful workflow artifacts. macOS ARM64 requires the `MACOSX_DEPLOYMENT_TARGET=13.4` setting because ONNX Runtime 1.31.0 emits objects targeting macOS 13.4. Missing target directories contain no placeholder files.

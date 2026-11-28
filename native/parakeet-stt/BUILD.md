@@ -24,11 +24,11 @@ No model weights were downloaded, copied, or bundled. The executable expects the
 - Target: `x86_64-unknown-linux-gnu`
 - C compiler: `cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0`
 - Linker: GNU ld 2.46
-- `ort = "=2.0.0-rc.13"`, `default-features = false`
+- `ort = "=2.0.0-rc.15"`, `default-features = false`
 - `ort` features: `std`, `ndarray`, `download-binaries`, `tls-rustls`, `copy-dylibs`, `api-23`
 - `ndarray = 0.17.2`
 
-The `ort` pin, API level, and non-TLS features match Unifia. Per explicit follow-up authorization, `tls-native` was replaced with `tls-rustls` so the build does not require system OpenSSL development files. The downloaded ONNX Runtime reported version `1.28.0`; the ABI guard verifies that it serves the compiled C API level (`api-23`).
+The `ort` pin retains Unifia's API level and non-TLS features while using the newer multiplatform runtime. `tls-rustls` avoids system OpenSSL development files. The downloaded ONNX Runtime reported version `1.31.0`; the ABI guard verifies that it serves the compiled C API level (`api-23`).
 
 ## Exact build commands
 
@@ -53,20 +53,20 @@ Packaging:
 
 ```bash
 install -m 0755 target/release/dsh-parakeet-stt \
-  /mnt/stockage/App/dsh-local-voice/bin/parakeet-stt/dsh-parakeet-stt
+  /mnt/stockage/App/dsh-local-voice/bin/linux-x64/dsh-parakeet-stt
 sha256sum \
   target/release/dsh-parakeet-stt \
-  /mnt/stockage/App/dsh-local-voice/bin/parakeet-stt/dsh-parakeet-stt
-ldd /mnt/stockage/App/dsh-local-voice/bin/parakeet-stt/dsh-parakeet-stt
+  /mnt/stockage/App/dsh-local-voice/bin/linux-x64/dsh-parakeet-stt
+ldd /mnt/stockage/App/dsh-local-voice/bin/linux-x64/dsh-parakeet-stt
 ```
 
 ## Exact results
 
 - `cargo fmt`: exit code **0**.
 - `cargo test`: exit code **0**; **9 passed, 0 failed, 0 ignored**. Tests cover canonical PCM16 decoding/normalization, empty audio, container/RIFF size errors, non-mono/non-16 kHz/non-PCM16/float input, malformed and duplicate chunks, metadata chunk padding, the 8 MiB decoded limit, the 120-second limit, and the ONNX Runtime ABI guard. No model files are needed.
-- `cargo build --release`: exit code **0**; final rebuild completed in **5.25s** after the decoder-state compatibility fix.
-- Packaged binary size: **23,093,392 bytes**.
-- Packaged/source SHA-256: `fc6edad953b747fd6b552424465fe725ad14b72d7f7293536fccae1946e45c1c`.
+- `cargo build --release`: exit code **0**; final rc.15 rebuild completed in **9.12s**.
+- Packaged binary size: **24,832,376 bytes**.
+- Packaged/source SHA-256: `be335e5a9227c68dc89327165729053268a481ea26df651464438fad83ce0fbe`.
 - Real-model smoke test with the pinned Parakeet weights and the Unifia `fr-long-01.wav` fixture returned the expected French transcript in **0.856 s** inference time through the DSH route.
 - Argument smoke test: invoking without arguments exited **1**, wrote **0 bytes to stdout**, and wrote `[parakeet-stt] missing --model-dir <dir>` to stderr.
 
