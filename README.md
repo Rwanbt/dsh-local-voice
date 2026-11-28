@@ -14,13 +14,15 @@ The bundle adds:
 
 ## Install
 
-Clone the public repository, then add its directory through **Plugins → Add plugin**:
+Download the source archive from the [latest release](https://github.com/Rwanbt/dsh-local-voice/releases/latest), extract it, then add the `dsh-local-voice` folder through **Plugins → Add plugin**. The directory can be anywhere; no build step is required.
+
+Alternatively, clone the public repository:
 
 ```bash
 git clone https://github.com/Rwanbt/dsh-local-voice.git
 ```
 
-Select the resulting `dsh-local-voice` folder in DSH. The directory can be anywhere; no build step is required.
+Then select the resulting `dsh-local-voice` folder in DSH.
 
 The bundle composes DSH's experimental speech service with the local Parakeet provider. Disable the official **Voice Input** bundle if it is enabled: both provide a composer microphone and register the same speech service.
 
