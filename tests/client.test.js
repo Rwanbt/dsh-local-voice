@@ -94,7 +94,7 @@ test('voice components render accessible controls without a live browser', async
   assert.match(settings, /licenseNote/u);
 });
 
-test('client streaming path uses PCM16 HTTP chunks and keeps previews separate from final insertion', async () => {
+test('client streaming path integrates provisional text into the draft and replaces it at final', async () => {
   const { source } = await loadClient();
   assert.match(source, /AudioWorkletNode/u);
   assert.match(source, /rate \/ 16000/u);
@@ -103,11 +103,140 @@ test('client streaming path uses PCM16 HTTP chunks and keeps previews separate f
   assert.match(source, /api\/local-voice\/stt\/chunk/u);
   assert.match(source, /api\/local-voice\/stt\/cancel/u);
   assert.match(source, /application\/octet-stream/u);
-  assert.match(source, /setPreview\(text\)/u);
+  assert.match(source, /class DraftPreview/u);
+  assert.match(source, /active\.preview\.update\(text\)/u);
+  assert.match(source, /active\.preview\.finish\(text\)/u);
+  assert.match(source, /active\.preview\.clear\(\)/u);
+  assert.match(source, /previewSelection/u);
+  assert.match(source, /previewCleanup/u);
+  assert.match(source, /!retryBlocked/u);
+  assert.match(source, /cleanupDone/u);
+  assert.match(source, /acknowledgeCleanup/u);
   assert.match(source, /active\.uploader\?\.cancel\(\)/u);
   assert.match(source, /api\/local-voice\/stt\?language/u);
   assert.doesNotMatch(source, /insertText\(preview/u);
 });
+
+function loadDraftPreview(source) {
+  const start = source.indexOf('    class DraftPreview {');
+  const end = source.indexOf('    function VoiceControls', start);
+  assert.ok(start >= 0 && end > start, 'draft preview helper is present');
+  const context = {};
+  vm.runInNewContext(`${source.slice(start, end)}\nglobalThis.DraftPreview = DraftPreview;`, context);
+  return context;
+}
+
+function previewEditor(initialDraft, initialSpan) {
+  let draft = initialDraft;
+  let revision = 0;
+  let caret = initialSpan.end;
+  const inputActions = {
+    captureInsertion: () => ({ start: caret, end: caret, draftRev: revision }),
+    insertText(text, span) {
+      if (span.draftRev !== revision || span.start < 0 || span.end < span.start || span.end > draft.length) return false;
+      draft = draft.slice(0, span.start) + text + draft.slice(span.end);
+      revision += 1;
+      caret = span.start + text.length;
+      return true;
+    },
+  };
+  return {
+    inputActions,
+    readInput: () => ({ draft, draftRev: revision, occurrences: [] }),
+    get draft() { return draft; },
+    editBeforePreview() { draft = `Edit ${draft}`; revision += 1; caret += 5; },
+    editInsidePreview() { draft = draft.replace('Bonjour', 'Bonsoir'); revision += 1; },
+    editSecondOccurrence() { const at = draft.lastIndexOf('Bonjour'); draft = draft.slice(0, at) + 'Bonsoir' + draft.slice(at + 7); revision += 1; },
+  };
+}
+
+test('DraftPreview inserts, grows and finalizes text inside the composer draft', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  assert.equal(preview.update('Bonjour'), true);
+  assert.equal(editor.draft, 'Before Bonjour');
+  assert.equal(preview.update('Bonjour le'), true);
+  assert.equal(editor.draft, 'Before Bonjour le');
+  assert.equal(preview.finish('Bonjour le monde'), true);
+  assert.equal(editor.draft, 'Before Bonjour le monde');
+  assert.equal(preview.active, true);
+});
+
+test('DraftPreview detects a manual edit even when the next partial text is unchanged', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  preview.update('Bonjour');
+  editor.editBeforePreview();
+  assert.equal(preview.update('Bonjour'), false);
+  assert.equal(preview.conflicted, true);
+  assert.equal(editor.draft, 'Edit Before Bonjour');
+});
+
+test('DraftPreview stops on any manual edit instead of guessing the provisional range', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  preview.update('Bonjour');
+  editor.editBeforePreview();
+  assert.equal(preview.update('Bonjour le'), false);
+  assert.equal(preview.conflicted, true);
+  assert.equal(editor.draft, 'Edit Before Bonjour');
+});
+
+test('DraftPreview stops instead of overwriting a user edit inside the preview', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  preview.update('Bonjour');
+  editor.editInsidePreview();
+  assert.equal(preview.update('Bonjour le'), false);
+  assert.equal(preview.conflicted, true);
+  assert.equal(editor.draft, 'Before Bonsoir');
+});
+
+test('DraftPreview never overwrites an identical user occurrence after an internal edit', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Bonjour ', { start: 8, end: 8, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 8, end: 8, draftRev: 0 });
+  preview.update('Bonjour');
+  assert.equal(editor.draft, 'Bonjour Bonjour');
+  editor.editSecondOccurrence();
+  assert.equal(preview.update('Bonjour le'), false);
+  assert.equal(editor.draft, 'Bonjour Bonsoir');
+});
+
+test('DraftPreview cancel removes only an unchanged provisional range', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  preview.update('Bonjour');
+  assert.equal(preview.clear(), true);
+  assert.equal(editor.draft, 'Before ');
+  assert.equal(preview.active, false);
+});
+
+test('DraftPreview reports failure when cancel cannot safely remove an edited preview', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before ', { start: 7, end: 7, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 7, draftRev: 0 });
+  preview.update('Bonjour');
+  editor.editInsidePreview();
+  assert.equal(preview.clear(), false);
+  assert.equal(editor.draft, 'Before Bonsoir');
+});
+
+test('DraftPreview does not alter a non-collapsed structured selection', () => {
+  const { DraftPreview } = loadDraftPreview(loadClientSource);
+  const editor = previewEditor('Before selected After', { start: 7, end: 15, draftRev: 0 });
+  const preview = new DraftPreview(editor.inputActions, { start: 7, end: 15, draftRev: 0 });
+  assert.equal(preview.supported, false);
+  assert.equal(preview.update('Bonjour'), false);
+  assert.equal(editor.draft, 'Before selected After');
+});
+
+const loadClientSource = await readFile(new URL('../client.js', import.meta.url), 'utf8');
 
 function loadWorklet(source, rate = 48000) {
   const start = source.indexOf('    class PcmResampler {');

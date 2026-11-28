@@ -4,7 +4,7 @@ Local voice for DeepSeek Harness: **Parakeet TDT 0.6B v3** for speech-to-text an
 
 The bundle adds:
 
-- a microphone control beside the composer with live PCM16 transcription previews; only the final transcript is inserted into the existing draft, never submitted automatically;
+- a microphone control beside the composer with live PCM16 transcription previews inserted directly into the draft and replaced by the final transcript at Stop, never submitted automatically;
 - two compact actions under the latest finalized assistant answer: a speaker to read it and a speaker with an **A** badge to toggle automatic read-aloud;
 - automatic read-aloud settings stored independently for desktop and mobile devices;
 - separate recognition and synthesis language preferences;
@@ -39,9 +39,9 @@ The setup panel shows progress and actionable errors for each step. Parakeet loa
 
 ## Real-time speech to text
 
-Click the microphone and speak. While recording, the control expands under the composer and displays a live transcript. Audio is captured as mono PCM16 and resampled to 16 kHz in 100 ms frames, then uploaded in ordered batches to the authenticated DSH host. The preferred capture path uses `AudioWorklet`; Android WebViews without it use the deprecated but widely available `ScriptProcessorNode` with the same FIR resampler. The first provisional transcript is requested after one second, then every two seconds up to 15 seconds and every ten seconds thereafter. Press **Stop** to run the final transcription over the complete recording; only that final text is inserted into the draft.
+Click the microphone and speak. With a collapsed cursor, the provisional transcript is inserted directly into the composer and grows in place as new hypotheses arrive. The microphone row only shows recording state and capture mode, not a duplicate copy of the text. Audio is captured as mono PCM16 and resampled to 16 kHz in 100 ms frames, then uploaded in ordered batches to the authenticated DSH host. The preferred capture path uses `AudioWorklet`; Android WebViews without it use the deprecated but widely available `ScriptProcessorNode` with the same FIR resampler. The first provisional transcript is requested after one second, then every two seconds up to 15 seconds and every ten seconds thereafter. Press **Stop** to replace the provisional text with the final transcription of the complete recording. Cancel removes the provisional text only while its revision-guarded range is unchanged. If you have a non-collapsed selection, the live preview waits for Stop, which replaces that selection with the final transcript.
 
-Parakeet is a batch model: these live hypotheses are periodic re-transcriptions of the captured prefix, the same preview approach used by Murmure and Unifia's Parakeet dictation, not native token-by-token streaming. If neither `AudioWorklet` nor `ScriptProcessorNode` is available, the plugin keeps `MediaRecorder` and requests provisional full-prefix WAV transcriptions every 1.5 seconds, while retaining the same complete-recording final pass. If the streaming connection fails, it sends the locally retained complete WAV through the existing batch route. In both cases, final transcription still works.
+Parakeet is a batch model: these live hypotheses are periodic re-transcriptions of the captured prefix, the same preview approach used by Murmure and Unifia's Parakeet dictation, not native token-by-token streaming. Any manual edit changes the draft revision and stops live replacement rather than risking an overwrite; the final transcript is then offered for insertion at the current cursor. If the provisional text can no longer be removed safely, Retry stays blocked until you edit or remove it manually and click **I cleaned the text**. If neither `AudioWorklet` nor `ScriptProcessorNode` is available, the plugin keeps `MediaRecorder` and requests provisional full-prefix WAV transcriptions every 1.5 seconds, while retaining the same complete-recording final pass. If the streaming connection fails, it sends the locally retained complete WAV through the existing batch route. In both cases, final transcription still works.
 
 The stream is memory-only and bounded by the configured duration and byte limits. Stop and cancel abort it immediately, an in-flight disconnect aborts it, inactive sessions expire after 45 seconds, and plugin unload disposes every session. It uses ordinary same-origin HTTP requests, so DSH Mobile does not need an additional WebSocket allowlist entry.
 
@@ -135,7 +135,7 @@ The UI and assistant-message action do not change when the engine changes. STT p
 
 Open the authenticated DSH Mobile page on the phone and use the same microphone/speaker controls. DSH Mobile already permits microphone capture on its proxied GUI and `blob:` media playback. Audio is generated on the DSH host and streamed to the phone; model weights are not uploaded.
 
-A secure context is required for `getUserMedia`. Use the paired DSH Mobile HTTPS/LAN route, not a bare remote HTTP page. The live preview uses `AudioWorklet` when the WebView provides it and falls back to final-only `MediaRecorder` transcription otherwise. Physical Android playback, microphone permission, screen lock, `AudioWorklet` support and codec behavior remain device checks.
+A secure context is required for `getUserMedia`. Use the paired DSH Mobile HTTPS/LAN route, not a bare remote HTTP page. The live preview uses `AudioWorklet`, then `ScriptProcessorNode`, then provisional `MediaRecorder` snapshots when the WebView lacks both PCM APIs. Physical Android playback, microphone permission, screen lock, `AudioWorklet` support and codec behavior remain device checks.
 
 ## Privacy and security
 

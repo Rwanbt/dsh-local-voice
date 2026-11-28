@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
       dictate: 'Dictate with Parakeet', start: 'Start recording', stop: 'Stop and transcribe', cancel: 'Cancel',
       requesting: 'Requesting microphone…', recording: 'Recording…', transcribing: 'Transcribing…', liveTranscription: 'Live transcription', streamingFallback: 'Live preview is unavailable; final transcription will still work.', captureMode: 'Capture mode', captureWorklet: 'AudioWorklet', captureScript: 'WebView-compatible PCM', captureRecorder: 'MediaRecorder previews',
       insert: 'Insert text', retry: 'Retry', empty: 'No speech was recognized.', failed: 'Voice operation failed.',
-      conflict: 'The draft changed. Keep the transcript and insert it at the current cursor.',
+      conflict: 'The draft changed. Keep the transcript and insert it at the current cursor.', previewConflict: 'The draft changed. Live preview stopped; the final transcript will not overwrite your edits.', previewCleanup: 'The provisional text changed and could not be removed safely. Edit or remove it manually, then confirm.', cleanupDone: 'I cleaned the text', previewSelection: 'Place the cursor without selecting text to see the live transcript. Stop will still replace the selection.',
       permission: 'Microphone permission was denied.', unavailable: 'Microphone capture is unavailable.',
       interrupted: 'Microphone capture was interrupted.', setup: 'Configure the local voice models in Plugins.',
       autoRead: 'Read answers aloud', autoReadShort: 'Auto', autoReadOn: 'Automatic read-aloud is on', autoReadOff: 'Automatic read-aloud is off',
@@ -33,7 +33,7 @@ window.__ModuleLoader__.load({
       dictate: 'Dicter avec Parakeet', start: 'Commencer l’enregistrement', stop: 'Arrêter et transcrire', cancel: 'Annuler',
       requesting: 'Demande du microphone…', recording: 'Enregistrement…', transcribing: 'Transcription…', liveTranscription: 'Transcription en temps réel', streamingFallback: 'L’aperçu en temps réel est indisponible ; la transcription finale restera disponible.', captureMode: 'Mode de capture', captureWorklet: 'AudioWorklet', captureScript: 'PCM compatible WebView', captureRecorder: 'Aperçus MediaRecorder',
       insert: 'Insérer le texte', retry: 'Réessayer', empty: 'Aucune parole reconnue.', failed: 'L’opération vocale a échoué.',
-      conflict: 'Le brouillon a changé. Conservez la transcription et insérez-la au curseur actuel.',
+      conflict: 'Le brouillon a changé. Conservez la transcription et insérez-la au curseur actuel.', previewConflict: 'Le brouillon a changé. L’aperçu temps réel s’arrête ; la transcription finale n’écrasera pas vos modifications.', previewCleanup: 'Le texte provisoire a changé et n’a pas pu être supprimé sans risque. Modifiez-le ou supprimez-le manuellement, puis confirmez.', cleanupDone: 'J’ai nettoyé le texte', previewSelection: 'Placez le curseur sans sélectionner de texte pour voir la transcription en temps réel. Stop remplacera tout de même la sélection.',
       permission: 'L’autorisation du microphone a été refusée.', unavailable: 'La capture du microphone est indisponible.',
       interrupted: 'La capture du microphone a été interrompue.', setup: 'Configurez les modèles vocaux locaux dans Plugins.',
       autoRead: 'Lire les réponses à voix haute', autoReadShort: 'Auto', autoReadOn: 'La lecture automatique est activée', autoReadOff: 'La lecture automatique est désactivée',
@@ -818,6 +818,46 @@ window.__ModuleLoader__.load({
       return Math.max(0.1, Math.min(duration, (bytes - 44) / 32000));
     }
 
+    class DraftPreview {
+      constructor(inputActions, span) {
+        this.inputActions = inputActions;
+        this.start = span.start;
+        this.end = span.end;
+        this.revision = span.draftRev;
+        this.text = '';
+        this.active = false;
+        this.conflicted = false;
+        this.supported = span.start === span.end;
+      }
+      remember() {
+        const caret = this.inputActions.captureInsertion();
+        this.end = caret.end;
+        this.revision = caret.draftRev;
+        this.active = true;
+      }
+      replace(text, allowEmpty = false) {
+        const next = String(text ?? '').trim();
+        if (!this.supported || this.conflicted || (!allowEmpty && next === '')) return false;
+        if (this.active && next === this.text) {
+          if (this.inputActions.captureInsertion().draftRev === this.revision) return true;
+          this.conflicted = true;
+          return false;
+        }
+        const applied = this.inputActions.insertText(next, { start: this.start, end: this.end, draftRev: this.revision });
+        if (!applied) { this.conflicted = true; return false; }
+        this.text = next;
+        if (next === '') this.active = false;
+        else this.remember();
+        return true;
+      }
+      update(text) { return this.replace(text); }
+      finish(text) { return this.replace(text, true); }
+      clear() {
+        if (!this.active) return true;
+        return this.replace('', true);
+      }
+    }
+
     function VoiceControls({ sessionId, inputActions, locked, onActiveChange, t, status, sttLanguage, openSettings, stopAuto, activeSession }) {
       const voiceStatus = useStore(status);
       const selectedLanguage = useStore(sttLanguage);
@@ -827,6 +867,7 @@ window.__ModuleLoader__.load({
       const [preview, setPreview] = useState('');
       const [capture, setCapture] = useState('');
       const [pending, setPending] = useState('');
+      const [retryBlocked, setRetryBlocked] = useState(false);
       const current = useRef(null);
       const generation = useRef(0);
       const expanded = phase !== 'idle';
@@ -835,15 +876,24 @@ window.__ModuleLoader__.load({
       const cancel = useCallback(() => {
         generation.current++;
         const active = current.current;
-        current.current = null;
+        let cleared = true;
         if (active) {
           clearTimeout(active.timer);
           active.uploader?.cancel();
           active.previewer?.cancel();
+          if (active.preview) cleared = active.preview.clear();
           active.abort.abort();
           void active.recording.dispose();
         }
-        setPreview(''); setCapture(''); setPending(''); setMessage(''); setPhase('idle');
+        setPreview(''); setCapture(''); setPending('');
+        if (!cleared) { setRetryBlocked(true); setMessage(t('previewCleanup')); setPhase('feedback'); return; }
+        current.current = null;
+        setRetryBlocked(false); setMessage(''); setPhase('idle');
+      }, [t]);
+
+      const acknowledgeCleanup = useCallback(() => {
+        current.current = null;
+        setRetryBlocked(false); setMessage(''); setPhase('idle');
       }, []);
 
       const finish = useCallback(async () => {
@@ -855,6 +905,7 @@ window.__ModuleLoader__.load({
         active.uploader?.cancel();
         if (active.previewer) await active.previewer.cancel();
         setPhase('transcribing'); setMessage('');
+        let unresolved = false;
         try {
           const audio = await active.recording.stop(maximumSeconds);
           if (run !== generation.current) return;
@@ -864,16 +915,26 @@ window.__ModuleLoader__.load({
           const result = await response.json();
           if (run !== generation.current) return;
           const text = String(result.text ?? '').trim();
-          if (text === '') { setPreview(''); setMessage(t('empty')); setPhase('feedback'); return; }
-          if (!inputActions.insertText(text, active.span)) {
-            setPreview(''); setPending(text); setMessage(t('conflict')); setPhase('feedback'); return;
+          if (text === '') {
+            if (active.preview && !active.preview.clear()) { unresolved = true; setPreview(''); setRetryBlocked(true); setMessage(t('previewCleanup')); setPhase('feedback'); return; }
+            setPreview(''); setMessage(t('empty')); setPhase('feedback'); return;
           }
-          setPhase('idle');
+          const inserted = active.preview ? active.preview.finish(text) : inputActions.insertText(text, active.span);
+          if (!inserted) {
+            const cleared = active.preview ? active.preview.clear() : true;
+            setPreview(''); setPending(text);
+            if (!cleared) { unresolved = true; setRetryBlocked(true); setMessage(t('previewCleanup')); setPhase('feedback'); return; }
+            setMessage(t('conflict')); setPhase('feedback'); return;
+          }
+          setPreview(''); setPhase('idle');
         } catch (error) {
           if (run !== generation.current) return;
           if (active.abort.signal.aborted) { setPhase('idle'); return; }
-          setPreview(''); setMessage(t(failureKey(error))); setPhase('feedback');
-        } finally { if (run === generation.current) current.current = null; }
+          const cleared = active.preview ? active.preview.clear() : true;
+          setPreview('');
+          if (!cleared) { unresolved = true; setRetryBlocked(true); setMessage(t('previewCleanup')); setPhase('feedback'); return; }
+          setMessage(t(failureKey(error))); setPhase('feedback');
+        } finally { if (run === generation.current && !unresolved) current.current = null; }
       }, [inputActions, maximumSeconds, selectedLanguage, t]);
 
       const start = useCallback(async () => {
@@ -881,13 +942,16 @@ window.__ModuleLoader__.load({
         stopAuto();
         const run = ++generation.current;
         const active = {
-          recording: null, uploader: null, previewer: null,
+          recording: null, uploader: null, previewer: null, preview: null,
           abort: new AbortController(), span: inputActions.captureInsertion(), phase: 'requesting', timer: null,
         };
+        active.preview = active.span.start === active.span.end ? new DraftPreview(inputActions, active.span) : null;
         const streaming = voiceStatus.stt.streaming?.available === true;
         if (streaming) {
           active.uploader = new StreamingUploader(selectedLanguage, text => {
-            if (run === generation.current && current.current === active && active.phase === 'recording') setPreview(text);
+            if (run !== generation.current || current.current !== active || active.phase !== 'recording' || !active.preview) return;
+            if (active.preview.update(text)) { setPreview(text); setMessage(''); }
+            else { setPreview(''); setMessage(t('previewConflict')); }
           }, () => {
             if (run === generation.current && current.current === active) { setPreview(''); setMessage(t('streamingFallback')); }
           }, active.abort.signal);
@@ -904,7 +968,7 @@ window.__ModuleLoader__.load({
           },
         );
         current.current = active;
-        setPreview(''); setCapture(''); setPending(''); setMessage(''); setPhase('requesting');
+        setPreview(''); setCapture(''); setPending(''); setRetryBlocked(false); setMessage(''); setPhase('requesting');
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         try {
           await active.recording.start(error => {
@@ -914,13 +978,16 @@ window.__ModuleLoader__.load({
           });
           if (run !== generation.current || current.current !== active) return;
           setCapture(active.recording.mode);
+          if (!active.preview) setMessage(t('previewSelection'));
           active.phase = 'recording'; setPhase('recording');
           active.timer = setTimeout(() => { void finish(); }, Math.max(1, Math.floor(maximumSeconds * 1000)));
           if (active.uploader && (active.recording.mode === 'worklet' || active.recording.mode === 'script')) await active.uploader.start();
           else if (active.uploader) {
             active.uploader.cancel(); active.uploader = null;
             active.previewer = new RecorderPreviewer(active.recording, selectedLanguage, maximumSeconds, text => {
-              if (run === generation.current && current.current === active && active.phase === 'recording') setPreview(text);
+              if (run !== generation.current || current.current !== active || active.phase !== 'recording' || !active.preview) return;
+              if (active.preview.update(text)) { setPreview(text); setMessage(''); }
+              else { setPreview(''); setMessage(t('previewConflict')); }
             }, () => {
               if (run === generation.current && current.current === active) { setPreview(''); setMessage(t('streamingFallback')); }
             }, active.abort.signal);
@@ -966,19 +1033,20 @@ window.__ModuleLoader__.load({
         h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t(pending ? 'cancel' : 'cancel'), onClick: cancel }, icon('close')),
         h('span', { className: `${PREFIX}-message${phase === 'feedback' ? ` ${PREFIX}-feedback ${PREFIX}-error` : preview ? ` ${PREFIX}-preview` : ''}`, title: pending || message || preview, 'aria-live': 'polite' },
           (phase === 'requesting' || phase === 'transcribing') && icon('spinner', 14),
-          phase === 'feedback' ? (pending || message) : preview
-            ? h(React.Fragment, null, h('span', { className: `${PREFIX}-auto-label` }, t('liveTranscription')), preview)
-            : (capture && h(React.Fragment, null,
-                h('span', { className: `${PREFIX}-auto-label` }, t('captureMode')),
-                t(capture === 'worklet' ? 'captureWorklet' : capture === 'script' ? 'captureScript' : 'captureRecorder'),
-                message ? ` · ${message}` : '')) || message || t(phase)),
+          phase === 'feedback' ? (pending || message) : (capture && h(React.Fragment, null,
+            h('span', { className: `${PREFIX}-auto-label` }, preview ? t('liveTranscription') : t('captureMode')),
+            preview ? '' : t(capture === 'worklet' ? 'captureWorklet' : capture === 'script' ? 'captureScript' : 'captureRecorder'),
+            message ? ` · ${message}` : '')) || message || t(phase)),
         phase === 'recording' && h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('stop'), onClick: () => { void finish(); } }, icon('stop')),
         phase === 'feedback' && pending && h('button', {
           type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, onClick: () => {
             if (inputActions.insertText(pending, inputActions.captureInsertion())) { setPending(''); setPhase('idle'); }
           },
         }, t('insert')),
-        phase === 'feedback' && !pending && h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('retry'), onClick: () => { void start(); } }, icon('mic')));
+        phase === 'feedback' && retryBlocked && h('button', {
+          type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, onClick: acknowledgeCleanup,
+        }, t('cleanupDone')),
+        phase === 'feedback' && !pending && !retryBlocked && h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('retry'), onClick: () => { void start(); } }, icon('mic')));
     }
 
     function SpeakAction({ sessionId, messageId, t, status, ttsLanguage, ttsVoice, voiceCatalog, autoRead, setAutoRead, stopAuto }) {
