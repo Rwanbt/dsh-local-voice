@@ -40,6 +40,7 @@ test('client module loads and registers composer, answer and settings surfaces',
   assert.deepEqual(registrations.map(item => [item.name, item.id ?? item.key]), [
     ['conversation.input.activity', 'local-voice'],
     ['conversation.chat.assistant-actions', 'local-voice-speak'],
+    ['conversation.composer.dock', 'local-voice-dock'],
     ['plugins.bundle.config', '@local/dsh-voice'],
   ]);
 });
@@ -57,12 +58,13 @@ test('voice components render accessible controls without a live browser', async
   const ttsLanguage = store('fr');
   const refresh = async () => {};
   const stopAuto = () => {};
+  const setAutoRead = () => {};
   const useChat = selector => selector({
     order: ['node'],
-    nodes: { get: () => ({ kind: 'assistant-step', data: { finalNode: { messageId: 'message' } } }) },
+    nodes: { get: () => ({ kind: 'assistant-step', data: { blocks: [{ kind: 'text', text: 'Answer preview' }], finalNode: { messageId: 'message', time: 1 } } }) },
   });
   const t = key => key;
-  const common = { status, autoRead, activeSession, sttLanguage, ttsLanguage, refresh, stopAuto, useChat, t };
+  const common = { status, autoRead, setAutoRead, activeSession, sttLanguage, ttsLanguage, refresh, stopAuto, useChat, t };
   const composer = renderToStaticMarkup(React.createElement(registrations[0].component, {
     ...common, sessionId: 'session', locked: false, onActiveChange() {}, openSettings() {}, stopAuto() {},
     inputActions: { captureInsertion: () => ({}), insertText: () => true },
@@ -73,7 +75,13 @@ test('voice components render accessible controls without a live browser', async
     ...common, sessionId: 'session', messageId: 'message',
   }));
   assert.match(answer, /aria-label="speak"/u);
-  const settings = renderToStaticMarkup(React.createElement(registrations[2].component, common));
+  const dock = renderToStaticMarkup(React.createElement(registrations[2].component, {
+    ...common, sessionId: 'session',
+  }));
+  assert.match(dock, /data-voice-dock/u);
+  assert.match(dock, /aria-label="readLatest"/u);
+  assert.match(dock, /aria-label="autoDevice"/u);
+  const settings = renderToStaticMarkup(React.createElement(registrations[3].component, common));
   assert.match(settings, />settings</u);
   assert.match(settings, /data-quick-start/u);
   assert.match(settings, />licenseNote</u);

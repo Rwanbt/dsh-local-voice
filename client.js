@@ -2,6 +2,7 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-voice',
   factory(require) {
     const React = require('react');
+    const ReactDOM = require('react-dom');
     const {
       useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore,
     } = React;
@@ -18,6 +19,7 @@ window.__ModuleLoader__.load({
       interrupted: 'Microphone capture was interrupted.', setup: 'Configure the local voice models in Plugins.',
       autoRead: 'Read answers aloud', autoReadShort: 'Auto', autoReadOn: 'Automatic read-aloud is on', autoReadOff: 'Automatic read-aloud is off',
       speak: 'Read this answer aloud', speaking: 'Preparing speech…', playing: 'Reading aloud…', stopReading: 'Stop reading', playbackFailed: 'Playback failed. Tap to retry.',
+      voiceDock: 'Voice on this device', readLatest: 'Read latest response', voiceOptions: 'Voice options', autoDevice: 'Automatic read-aloud on this device', autoShort: 'Auto', deviceOnly: 'Sound plays only on this device.', recentResponses: 'Recent responses', noResponses: 'No finalized response yet.', untitledResponse: 'Response', closePanel: 'Close voice options',
       settings: 'Local voice', status: 'Engine status', stt: 'Speech to text', tts: 'Text to speech',
       ready: 'Ready', installed: 'Engine installed', unavailable: 'Unavailable', language: 'Speech language', sttLanguage: 'Recognition language', ttsLanguage: 'Synthesis language', test: 'Test speech',
       testPlaceholder: 'Text to synthesize', model: 'Model', licenseNote: 'Phonon 40m multilingual weights are CC BY-NC 4.0: non-commercial use only.',
@@ -37,6 +39,7 @@ window.__ModuleLoader__.load({
       interrupted: 'La capture du microphone a été interrompue.', setup: 'Configurez les modèles vocaux locaux dans Plugins.',
       autoRead: 'Lire les réponses à voix haute', autoReadShort: 'Auto', autoReadOn: 'La lecture automatique est activée', autoReadOff: 'La lecture automatique est désactivée',
       speak: 'Lire cette réponse à voix haute', speaking: 'Préparation de la parole…', playing: 'Lecture en cours…', stopReading: 'Arrêter la lecture', playbackFailed: 'La lecture a échoué. Appuyez pour réessayer.',
+      voiceDock: 'Voix sur cet appareil', readLatest: 'Lire la dernière réponse', voiceOptions: 'Options vocales', autoDevice: 'Lecture automatique sur cet appareil', autoShort: 'Auto', deviceOnly: 'Le son sort uniquement sur cet appareil.', recentResponses: 'Réponses récentes', noResponses: 'Aucune réponse finalisée pour le moment.', untitledResponse: 'Réponse', closePanel: 'Fermer les options vocales',
       settings: 'Voix locale', status: 'État des moteurs', stt: 'Reconnaissance vocale', tts: 'Synthèse vocale',
       ready: 'Prêt', installed: 'Moteur installé', unavailable: 'Indisponible', language: 'Langue de synthèse', sttLanguage: 'Langue de reconnaissance', ttsLanguage: 'Langue de synthèse', test: 'Tester la voix',
       testPlaceholder: 'Texte à synthétiser', model: 'Modèle', licenseNote: 'Les poids Phonon 40m multilingue sont sous licence CC BY-NC 4.0 : usage non commercial uniquement.',
@@ -79,6 +82,12 @@ window.__ModuleLoader__.load({
       try { localStorage.setItem(`dsh-local-voice:${key}`, value); } catch { /* private mode may refuse storage */ }
     }
 
+    function deviceKey() {
+      const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent || '') || coarse ? 'mobile' : 'desktop';
+    }
+
     function icon(name, size = 18) {
       const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
       if (name === 'mic') return h('svg', common,
@@ -109,7 +118,20 @@ window.__ModuleLoader__.load({
 .${PREFIX}-progress{width:100%;height:6px;accent-color:var(--dsw-alias-state-business-primary)}
 .${PREFIX}-error{color:var(--dsw-alias-state-error-primary)}
 .${PREFIX}-inline{padding:0 10px;width:auto;min-width:32px;font:inherit;font-size:12px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px}
-.${PREFIX}-read-button{width:auto;min-height:34px;padding:0 12px;gap:7px;font:inherit;font-size:12px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:8px;white-space:nowrap}
+.${PREFIX}-read-button{width:32px;min-height:32px;padding:0;gap:0;border:0;border-radius:8px}
+.${PREFIX}-voice-dock{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:2px 4px;pointer-events:auto}
+.${PREFIX}-voice-dock .${PREFIX}-button{width:36px;height:36px}
+.${PREFIX}-voice-dock .${PREFIX}-inline{width:auto;min-width:48px;padding:0 10px;font-size:11px}
+.${PREFIX}-voice-dock-spacer{flex:1}
+.${PREFIX}-voice-panel{position:fixed;z-index:1200;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);width:min(320px,calc(100vw - 32px));max-height:min(420px,calc(100vh - 120px));overflow:auto;padding:14px;border:0.5px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 12px 36px rgba(0,0,0,.22);color:var(--dsw-alias-label-primary)}
+.${PREFIX}-voice-panel header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.${PREFIX}-voice-panel header strong{flex:1;font-size:13px}
+.${PREFIX}-voice-panel label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:12px;cursor:pointer}
+.${PREFIX}-voice-panel input{accent-color:var(--dsw-alias-state-business-primary)}
+.${PREFIX}-voice-panel ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.${PREFIX}-voice-panel li button{display:block;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-voice-panel li button:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.${PREFIX}-voice-panel .${PREFIX}-note{margin-top:8px}
 .${PREFIX}-card{display:grid;gap:14px;padding:16px;margin:12px 0;border:0.5px solid var(--dsw-alias-border-l1);border-radius:10px;font-size:13px;color:var(--dsw-alias-label-primary)}
 .${PREFIX}-card h3{margin:0;font-size:14px}
 .${PREFIX}-status{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 12px}
@@ -233,7 +255,15 @@ window.__ModuleLoader__.load({
 
     let activeAudio = null;
     let latestSpeechRequest = 0;
+    let audioContext = null;
     const audioWatchers = new Set();
+    async function unlockAudio() {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return null;
+      if (!audioContext || audioContext.state === 'closed') audioContext = new Context();
+      if (audioContext.state === 'suspended') await audioContext.resume().catch(() => undefined);
+      return audioContext;
+    }
     function setActiveAudio(audio) {
       activeAudio = audio;
       for (const watcher of audioWatchers) watcher(audio);
@@ -246,6 +276,31 @@ window.__ModuleLoader__.load({
     }
     async function playBlob(blob) {
       stopActiveAudio(false);
+      const context = await unlockAudio();
+      if (context && context.state === 'running') {
+        const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+        const source = context.createBufferSource();
+        source.buffer = decoded;
+        source.connect(context.destination);
+        const listeners = new Map();
+        let ended = false;
+        const audio = {
+          get ended() { return ended; },
+          pause() { try { source.stop(); } catch { /* already stopped */ } },
+          addEventListener(type, listener) {
+            if (type !== 'ended' && type !== 'error') return;
+            const set = listeners.get(type) ?? new Set();
+            set.add(listener); listeners.set(type, set);
+          },
+          removeEventListener(type, listener) { listeners.get(type)?.delete(listener); },
+        };
+        const emit = type => { for (const listener of [...(listeners.get(type) ?? [])]) listener(); };
+        source.addEventListener('ended', () => { ended = true; emit('ended'); if (activeAudio === audio) setActiveAudio(null); }, { once: true });
+        source.addEventListener('error', () => { emit('error'); if (activeAudio === audio) setActiveAudio(null); }, { once: true });
+        setActiveAudio(audio);
+        source.start();
+        return audio;
+      }
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.playsInline = true;
@@ -274,6 +329,25 @@ window.__ModuleLoader__.load({
         signal.addEventListener('abort', done, { once: true });
         if (signal.aborted || audio.ended) done();
       });
+    }
+
+    function assistantPreview(node) {
+      const blocks = node?.data?.blocks ?? node?.data?.finalNode?.blocks ?? [];
+      return blocks.filter(block => block?.kind === 'text' && typeof block.text === 'string')
+        .map(block => block.text.replace(/\s+/gu, ' ').trim()).join(' ').trim().slice(0, 140);
+    }
+
+    function recentAssistantTargets(snapshot) {
+      const targets = [];
+      for (let index = snapshot.order.length - 1; index >= 0 && targets.length < 8; index--) {
+        const node = snapshot.nodes.get(snapshot.order[index]);
+        const messageId = node?.kind === 'assistant-step' ? node.data.finalNode?.messageId : undefined;
+        if (typeof messageId !== 'string' || messageId === '') continue;
+        const preview = assistantPreview(node);
+        if (preview === '') continue;
+        targets.push({ messageId, preview, time: node.data.finalNode.time });
+      }
+      return targets;
     }
 
     function failureKey(error) {
@@ -435,6 +509,7 @@ window.__ModuleLoader__.load({
       }, []);
       const run = useCallback(async () => {
         if (!voiceStatus.tts.available) return;
+        void unlockAudio();
         stopAuto();
         abortRef.current?.abort();
         stopActiveAudio();
@@ -483,7 +558,132 @@ window.__ModuleLoader__.load({
           if (phase === 'playing' || phase === 'loading') stop();
           else void run();
         },
-      }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'speaker', 16), h('span', null, label));
+      }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'mic', 16));
+    }
+
+    function VoiceDock({ sessionId, t, status, ttsLanguage, autoRead, setAutoRead, stopAuto, useChat }) {
+      const voiceStatus = useStore(status);
+      const selectedLanguage = useStore(ttsLanguage);
+      const automatic = useStore(autoRead);
+      const snapshot = useChat(value => value);
+      const targets = React.useMemo(() => recentAssistantTargets(snapshot), [snapshot]);
+      const [open, setOpen] = useState(false);
+      const [phase, setPhase] = useState('idle');
+      const audioRef = useRef(null);
+      const abortRef = useRef(null);
+      const mountedRef = useRef(true);
+      const panelRef = useRef(null);
+      const longPressRef = useRef(null);
+      const suppressClickRef = useRef(false);
+      const stop = useCallback(() => {
+        latestSpeechRequest++;
+        abortRef.current?.abort();
+        if (audioRef.current && activeAudio === audioRef.current) stopActiveAudio();
+        audioRef.current = null;
+        setPhase('idle');
+      }, []);
+      const run = useCallback(async target => {
+        if (!voiceStatus.tts.available || !target) return;
+        void unlockAudio();
+        stopAuto();
+        abortRef.current?.abort();
+        stopActiveAudio();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const requestId = ++latestSpeechRequest;
+        setPhase('loading');
+        try {
+          const response = await voiceFetch('/api/local-voice/speak', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sessionId, messageId: target.messageId, language: selectedLanguage }), signal: controller.signal,
+          });
+          if (controller.signal.aborted || requestId !== latestSpeechRequest || !mountedRef.current) return;
+          const blob = await response.blob();
+          if (controller.signal.aborted || requestId !== latestSpeechRequest || !mountedRef.current) return;
+          const audio = await playBlob(blob);
+          if (controller.signal.aborted || requestId !== latestSpeechRequest || !mountedRef.current) {
+            try { audio.pause(); } catch { /* best effort */ }
+            return;
+          }
+          audioRef.current = audio;
+          setPhase('playing');
+          setOpen(false);
+        } catch {
+          if (!controller.signal.aborted && mountedRef.current) setPhase('error');
+        }
+      }, [selectedLanguage, sessionId, stopAuto, voiceStatus.tts.available]);
+      const toggleAuto = useCallback(value => {
+        if (value) void unlockAudio();
+        else stopAuto();
+        setAutoRead(value);
+      }, [setAutoRead, stopAuto]);
+      useEffect(() => {
+        mountedRef.current = true;
+        const watcher = next => { if (next !== audioRef.current) setPhase('idle'); };
+        audioWatchers.add(watcher);
+        return () => {
+          mountedRef.current = false;
+          audioWatchers.delete(watcher);
+          abortRef.current?.abort();
+          if (longPressRef.current) clearTimeout(longPressRef.current);
+          if (audioRef.current && activeAudio === audioRef.current) stopActiveAudio();
+        };
+      }, []);
+      useEffect(() => {
+        if (!open) return;
+        const outside = event => { if (!panelRef.current?.contains(event.target)) setOpen(false); };
+        const escape = event => { if (event.key === 'Escape') setOpen(false); };
+        document.addEventListener('pointerdown', outside, true);
+        document.addEventListener('keydown', escape);
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape); };
+      }, [open]);
+      const label = phase === 'playing' || phase === 'loading' ? t('stopReading') : t('readLatest');
+      const dock = h('div', { className: `${PREFIX}-voice-dock`, 'data-voice-dock': true },
+        h('button', {
+          type: 'button', className: `${PREFIX}-button`, 'aria-label': label,
+          title: t('voiceOptions'), 'aria-busy': phase === 'loading', disabled: !voiceStatus.tts.available || targets.length === 0,
+          onContextMenu: event => { event.preventDefault(); setOpen(true); },
+          onPointerDown: event => {
+            if (event.pointerType === 'mouse') return;
+            suppressClickRef.current = false;
+            longPressRef.current = setTimeout(() => { suppressClickRef.current = true; setOpen(true); }, 550);
+          },
+          onPointerUp: () => { if (longPressRef.current) clearTimeout(longPressRef.current); },
+          onPointerCancel: () => { if (longPressRef.current) clearTimeout(longPressRef.current); },
+          onPointerLeave: () => { if (longPressRef.current) clearTimeout(longPressRef.current); },
+          onClick: () => {
+            if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+            if (phase === 'playing' || phase === 'loading') stop(); else void run(targets[0]);
+          },
+        }, icon(phase === 'loading' || phase === 'playing' ? 'spinner' : 'mic', 18)),
+        h('button', {
+          type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, 'aria-label': t('autoDevice'),
+          'aria-pressed': automatic, title: t('autoDevice'), disabled: !voiceStatus.tts.available,
+          onClick: () => toggleAuto(!automatic),
+        }, t('autoShort')),
+        h('span', { className: `${PREFIX}-voice-dock-spacer` }),
+        h('button', {
+          type: 'button', className: `${PREFIX}-button`, 'aria-label': t('voiceOptions'), title: t('voiceOptions'),
+          onClick: () => setOpen(value => !value), 'aria-expanded': open,
+        }, icon('speaker', 16)));
+      if (!open || typeof document === 'undefined') return dock;
+      const panel = h('section', {
+        ref: panelRef, className: `${PREFIX}-voice-panel`, role: 'dialog', 'aria-label': t('voiceOptions'),
+      },
+        h('header', null,
+          h('strong', null, t('voiceDock')),
+          h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('closePanel'), onClick: () => setOpen(false) }, icon('close', 16))),
+        h('label', null,
+          h('input', { type: 'checkbox', checked: automatic, onChange: event => toggleAuto(event.target.checked) }),
+          h('span', null, t('autoDevice'))),
+        h('p', { className: `${PREFIX}-note` }, t('deviceOnly')),
+        h('strong', { className: `${PREFIX}-note` }, t('recentResponses')),
+        targets.length === 0
+          ? h('p', { className: `${PREFIX}-note` }, t('noResponses'))
+          : h('ul', null, targets.map((target, index) => h('li', { key: target.messageId },
+              h('button', { type: 'button', title: target.preview || t('untitledResponse'), onClick: () => void run(target) },
+                `${index + 1}. ${target.preview || t('untitledResponse')}`)))));
+      return h(React.Fragment, null, dock, ReactDOM.createPortal ? ReactDOM.createPortal(panel, document.body) : panel);
     }
 
     function QuickStart({ t, status, refresh, token, setToken, savingToken, saveToken, tokenFeedback }) {
@@ -635,7 +835,7 @@ window.__ModuleLoader__.load({
         feedback && h('p', { className: `${PREFIX}-note ${PREFIX}-error`, role: 'status' }, feedback));
     }
 
-    function VoiceSettings({ t, status, autoRead, sttLanguage, ttsLanguage, refresh, stopAuto }) {
+    function VoiceSettings({ t, status, autoRead, setAutoRead, sttLanguage, ttsLanguage, refresh, stopAuto }) {
       const voiceStatus = useStore(status);
       const automatic = useStore(autoRead);
       const recognitionLanguage = useStore(sttLanguage);
@@ -663,6 +863,7 @@ window.__ModuleLoader__.load({
       }, []);
       const test = useCallback(async () => {
         if (!voiceStatus.tts.available || sample.trim() === '') return;
+        void unlockAudio();
         stopAuto();
         abortRef.current?.abort();
         stopActiveAudio();
@@ -820,7 +1021,7 @@ window.__ModuleLoader__.load({
             type: 'checkbox', checked: automatic,
             onChange: event => {
               if (!event.target.checked) stopAuto();
-              autoRead.set(event.target.checked); savePreference('autoRead', String(event.target.checked));
+              setAutoRead(event.target.checked);
             },
           }),
           h('span', null, t('autoRead'))),
@@ -848,7 +1049,15 @@ window.__ModuleLoader__.load({
           tts: { available: false, engine: 'phonon', languages: ['fr', 'en', 'de', 'es', 'pt'] },
           error: null,
         });
-        const autoRead = createStore(preference('autoRead', 'false') === 'true');
+        const device = deviceKey();
+        const autoReadKey = `autoRead:${device}`;
+        const legacyAutoRead = device === 'desktop' ? preference('autoRead', 'false') : 'false';
+        const autoRead = createStore(preference(autoReadKey, legacyAutoRead) === 'true');
+        const setAutoRead = value => {
+          autoRead.set(value);
+          savePreference(autoReadKey, String(value));
+          if (value) void unlockAudio(); else stopAuto();
+        };
         const activeSession = createStore(null);
         const sttLanguage = createStore(preference('sttLanguage', 'auto'));
         const ttsLanguage = createStore(preference('ttsLanguage', 'fr'));
@@ -952,9 +1161,13 @@ window.__ModuleLoader__.load({
           name: 'conversation.chat.assistant-actions', id: 'local-voice-speak', order: 20, locale: NS,
           inject: () => ({ status, ttsLanguage, stopAuto }),
         }, SpeakAction));
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock', id: 'local-voice-dock', order: 20, locale: NS,
+          inject: () => ({ status, ttsLanguage, autoRead, setAutoRead, stopAuto }),
+        }, VoiceDock));
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config', key: '@local/dsh-voice', locale: NS,
-          inject: () => ({ status, autoRead, sttLanguage, ttsLanguage, refresh, stopAuto }),
+          inject: () => ({ status, autoRead, setAutoRead, sttLanguage, ttsLanguage, refresh, stopAuto }),
         }, VoiceSettings));
       },
     };

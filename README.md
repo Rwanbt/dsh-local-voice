@@ -6,8 +6,8 @@ The bundle adds:
 
 - a microphone control beside the composer; transcripts are inserted into the existing draft, never submitted automatically;
 - a speaker action under the latest finalized assistant answer;
-- a textual **Read this answer aloud** button under the latest assistant message, keeping the mobile composer compact;
-- optional automatic read-aloud for new answers in the active Session, configurable in plugin settings;
+- a persistent microphone dock below the composer: click to read the latest answer, right-click (or long-press on touch devices) to choose a recent answer or toggle automatic read-aloud;
+- automatic read-aloud settings stored independently for desktop and mobile devices;
 - separate recognition and synthesis language preferences;
 - a configuration/test/model-loading panel in **Plugins → Local voice**;
 - authenticated same-origin audio routes that work through DSH Mobile on Android.
@@ -37,6 +37,10 @@ Prebuilt binaries are selected automatically for the host OS and architecture. N
 5. Click **Test speech recognition**, allow the microphone, and speak for three seconds.
 
 The setup panel shows progress and actionable errors for each step. Parakeet loads automatically on later DSH starts.
+
+## Playback controls
+
+The voice dock stays below the composer. Its microphone button reads the latest finalized answer. Right-click it on desktop, or long-press it on Android, to open the device-local panel. The panel lists recent answers and contains the **Auto** switch. Automatic read-aloud and manual playback always use the browser/device where the control was activated; the PC never receives mobile audio and vice versa.
 
 ## If voice does not work
 
