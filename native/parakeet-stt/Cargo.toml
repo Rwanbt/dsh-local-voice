@@ -1,0 +1,21 @@
+[package]
+name = "dsh-parakeet-stt"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Persistent JSON-lines Parakeet STT sidecar for DSH local voice"
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+ndarray = "0.17.2"
+# Keep Unifia's ort pin and API level; use rustls to avoid a system OpenSSL build dependency.
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "ndarray", "download-binaries", "tls-rustls", "copy-dylibs", "api-23"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

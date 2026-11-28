@@ -1,0 +1,122 @@
+# DSH Local Voice
+
+Local voice for DeepSeek Harness: **Parakeet TDT 0.6B v3** for speech-to-text and interchangeable local/OpenAI-compatible TTS engines, with **Phonon 40m multilingual** as the default.
+
+The bundle adds:
+
+- a microphone control beside the composer; transcripts are inserted into the existing draft, never submitted automatically;
+- a speaker action on every finalized assistant answer;
+- a textual **Read this answer aloud** button under the latest assistant message, keeping the mobile composer compact;
+- optional automatic read-aloud for new answers in the active Session, configurable in plugin settings;
+- separate recognition and synthesis language preferences;
+- a configuration/test/model-loading panel in **Plugins → Local voice**;
+- authenticated same-origin audio routes that work through DSH Mobile on Android.
+
+## Install
+
+Install the local directory through **Plugins → Add plugin**:
+
+```text
+/mnt/stockage/App/dsh-local-voice
+```
+
+The bundle composes DSH's experimental speech service with the local Parakeet provider. Disable the official **Voice Input** bundle if it is enabled: both provide a composer microphone and register the same speech service.
+
+The packaged binaries target Linux x86_64. On another platform, build the Rust sidecar and install `ptts`, then set `parakeetExecutable` and `ttsExecutable` to their absolute paths.
+
+## Models
+
+No model weights are bundled.
+
+### Parakeet
+
+The sidecar expects a directory containing:
+
+```text
+nemo128.onnx
+encoder-model.int8.onnx
+decoder_joint-model.int8.onnx
+vocab.txt
+```
+
+The default model directory is `~/.cache/dsh-local-voice/models/parakeet`. A pinned, hash-verifying installer is included:
+
+```bash
+python3 scripts/setup_parakeet.py --output /path/to/parakeet-model
+```
+
+The archive and extracted files are verified against the registry used by Unifia. The model is NVIDIA **CC-BY-4.0**.
+
+### Phonon 40m multilingual
+
+The bundled `ptts` binary is version 0.7.1. Accept the model terms on [Hugging Face](https://huggingface.co/gradium/phonon-40m-multilingual), then authenticate for the same OS user. If the `hf` CLI is unavailable, run the included hidden-input helper:
+
+```bash
+python3 scripts/login_huggingface.py
+```
+
+It verifies the token and stores it in the standard Hugging Face cache with mode `0600`. Alternatively, make `HF_TOKEN` available to the DSH process. The first synthesis downloads and caches the model.
+
+For an offline installation, download the checkpoint separately and set `ttsModel` to its absolute directory. `ttsQuant: q8` selects quantized CPU weights.
+
+Phonon 40m multilingual supports English, French, German, Spanish and Portuguese. Its weights are **CC BY-NC 4.0**; this plugin does not change those terms.
+
+## Configuration
+
+The bundle patch contains the defaults. Override them in the `local-voice` row:
+
+| Field | Default | Purpose |
+|---|---|---|
+| `parakeetExecutable` | bundled Linux binary | Parakeet sidecar path |
+| `parakeetModelDirectory` | `~/.cache/dsh-local-voice/models/parakeet` | Extracted model directory |
+| `parakeetThreads` | `4` | CPU inference threads |
+| `ttsEngine` | `phonon` | `phonon`, `openai`, or `command` |
+| `ttsExecutable` | bundled `ptts` | Phonon CLI path |
+| `ttsEndpoint` | empty | OpenAI-compatible `/v1/audio/speech` URL |
+| `ttsCommand` | empty | Custom TTS executable |
+| `ttsCommandArgs` | `[]` | Custom TTS arguments |
+| `ttsModel` | `hf://gradium/phonon-40m-multilingual` | Phonon checkpoint or local directory |
+| `ttsQuant` | `q8` | Phonon weight format |
+| `ttsLanguage` | `fr` | Default synthesis language |
+| `ttsVoice` | `default` | Checkpoint voice or voice file |
+| `ttsDurationDelta` | `0` | Phonon delivery condition |
+| `maxAudioBytes` | `4194304` | Maximum uploaded WAV |
+| `maxDurationSeconds` | `60` | Maximum dictation duration |
+| `maxTextCharacters` | `4096` | Maximum spoken answer length |
+| `synthesisTimeoutMs` | `600000` | Engine operation deadline |
+
+### Interchangeable TTS engines
+
+- **`phonon`** — invokes the local `ptts` CLI and returns mono 24 kHz WAV.
+- **`openai`** — sends JSON to an OpenAI-compatible speech endpoint and expects WAV bytes. The endpoint is operator-configured; do not embed credentials in its URL.
+- **`command`** — runs a custom executable, writes UTF-8 text to stdin, and reads WAV from stdout. No shell is involved.
+
+The UI and assistant-message action do not change when the engine changes. STT providers use DSH's `speechToText.register()` contract, so another recognizer can be added without touching the composer.
+
+## Android
+
+Open the authenticated DSH Mobile page on the phone and use the same microphone/speaker controls. DSH Mobile already permits microphone capture on its proxied GUI and `blob:` media playback. Audio is generated on the DSH host and streamed to the phone; model weights are not uploaded.
+
+A secure context is required for `getUserMedia`. Use the paired DSH Mobile HTTPS/LAN route, not a bare remote HTTP page. Physical Android playback, microphone permission, screen lock and codec behavior remain device checks.
+
+## Privacy and security
+
+- Audio and text are sent only to the authenticated DSH host routes under `/api/local-voice/`.
+- The configured local engines perform inference on the host. An `openai` endpoint is an explicit operator choice and may send text to that endpoint.
+- Routes require DSH authentication, bound request sizes, validate canonical PCM16 mono 16 kHz WAV, and never start an Agent turn.
+- Temporary Phonon output files are unique and removed after synthesis.
+- No credentials or model weights are stored in this repository.
+
+## Development
+
+```bash
+node --check index.js
+node --check client.js
+node --test tests/*.test.js
+
+export PATH=/home/user/.cargo/bin:$PATH
+cargo test --manifest-path native/parakeet-stt/Cargo.toml
+cargo build --release --manifest-path native/parakeet-stt/Cargo.toml
+```
+
+See [architecture](docs/ARCHITECTURE.md), [verification](docs/VERIFICATION.md), [sidecar build evidence](native/parakeet-stt/BUILD.md), and [third-party notices](THIRD_PARTY_NOTICES.md).

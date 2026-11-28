@@ -1,0 +1,26 @@
+- insert:
+    - id: speech-to-text
+      name: '@deepseek-ai/dsh-experimental-speech-to-text'
+      config:
+        defaultProvider: parakeet-local
+        language: auto
+    - id: local-voice
+      name: '@local/dsh-voice'
+      config:
+        parakeetExecutable: ''
+        parakeetModelDirectory: ''
+        parakeetThreads: 4
+        ttsEngine: phonon
+        ttsExecutable: ''
+        ttsEndpoint: ''
+        ttsCommand: ''
+        ttsCommandArgs: []
+        ttsModel: hf://gradium/phonon-40m-multilingual
+        ttsQuant: q8
+        ttsLanguage: fr
+        ttsVoice: default
+        ttsDurationDelta: 0
+        maxAudioBytes: 4194304
+        maxDurationSeconds: 60
+        maxTextCharacters: 4096
+        synthesisTimeoutMs: 600000

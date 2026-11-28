@@ -1,0 +1,4 @@
+.download/
+native/parakeet-stt/target/
+native/parakeet-stt/.build-deps/
+tests/

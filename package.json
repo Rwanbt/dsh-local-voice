@@ -1,0 +1,54 @@
+{
+  "name": "@local/dsh-voice",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Local DSH voice: Parakeet speech-to-text and interchangeable text-to-speech engines, including Phonon 40m multilingual.",
+  "license": "MIT",
+  "keywords": ["deepseek-harness", "dsh", "voice", "speech-to-text", "text-to-speech", "parakeet", "phonon", "android"],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "node --check index.js && node --check client.js && node --check lib/plugin.js",
+    "build:parakeet": "PATH=/home/user/.cargo/bin:$PATH cargo build --release --manifest-path native/parakeet-stt/Cargo.toml"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "bin/ptts",
+    "bin/ptts-LICENSE-*",
+    "bin/parakeet-stt/**/*",
+    "native/parakeet-stt/**/*",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

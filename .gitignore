@@ -1,0 +1,8 @@
+node_modules/
+.download/
+native/parakeet-stt/target/
+native/parakeet-stt/.build-deps/
+*.log
+__pycache__/
+*.pyc
+.DS_Store
