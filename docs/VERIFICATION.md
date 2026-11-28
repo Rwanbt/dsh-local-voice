@@ -15,8 +15,8 @@ Verified on 2026-11-28 (Europe/Paris).
 
 ## Executed checks
 
-- `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`: exit 0.
-- `node --test tests/*.test.js`: **31 passed, 0 failed**. Covers binary manifest sizes/hashes/formats, safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation and voice catalog parsing/listing, selected-voice argument forwarding, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
+- `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`, `node --check lib/stt/streaming.js`, `node --check lib/wav.js`, `node --check lib/http.js`: exit 0.
+- `node --test tests/*.test.js`: **50 passed, 0 failed** after the streaming STT change. Covers binary manifest sizes/hashes/formats, safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation and voice catalog parsing/listing, selected-voice argument forwarding, WAV validation/encoding, subprocess cancellation, persistent Parakeet protocol, client registration/render markup, private Hugging Face token storage, PCM worklet FIR resampling/flush at 48 and 44.1 kHz, high-frequency anti-alias attenuation, capture byte/duration limits, ordered uploader chunks, late-session cancellation, `AbortSignal` compatibility, streaming sequence/size/duration/chunk-count limits, provisional previews, batch final transport, idle expiry and abort cleanup.
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
@@ -44,9 +44,15 @@ Verified on 2026-11-28 (Europe/Paris).
 - Real Phonon catalog check: `ptts --list-voices` returned 103 entries including the default voice and 15 French catalog voices; selecting Noémie by catalog ID produced a valid 24 kHz WAV.
 - Language/voice GUI check: French shows 15 voices and selects Noémie; English shows 37 voices and selects Zoey; the TTS request contains the language-compatible voice ID.
 - Theme GUI check: comboboxes inherit DSH light/dark `color-scheme`, use a 10 px radius, and render dark text on light backgrounds or light text on dark backgrounds, including native options.
+- Live HTTP streaming check with the real French fixture `fr-long-01.wav`: 60 sequential 100 ms PCM16 chunks over the running DSH origin; provisional transcripts arrived after 1, 3 and 5 seconds of audio, `POST /stt/cancel` returned HTTP 200, and `POST /stt` with the complete WAV returned the expected final French transcript in 0.728 s inference. The first partial arrived at 0.997 s wall time.
+- `GET /api/local-voice/status`: HTTP 200 advertises `streaming: { available: true, protocol: "pcm16-http", encoding: "pcm16le", sampleRate: 16000, partials: true, finalPass: true, finalTransport: "complete-wav" }`.
+- `/plugins/events` advertised final client revision `42c8e4d4207b`; the served client artifact was HTTP 200 and contained the 63-tap FIR worklet, capture limit, streaming routes and live-preview UI.
+- PCM worklet unit checks: 48,000 input samples at 48 kHz and 44,100 input samples at 44.1 kHz produce exactly 16,000 samples at 16 kHz; a non-constant 440 Hz signal survives resampling, a 12 kHz component is attenuated below 0.2 RMS, and a partial frame is flushed with its exact remainder length.
+- Uploader unit checks: PCM queued before session open is sent in order with contiguous sequence numbers, partial callbacks are forwarded, a late-open session is cancelled after user cancellation, network failure cancels the host session, and the fallback `linkedSignal` works without `AbortSignal.any`.
+- Capture-limit unit check: the effective duration is the minimum of `maxDurationSeconds` and `(maxAudioBytes - 44) / 32000`, preventing a local final WAV from exceeding the batch route limit.
 
 ## Not verified
 
-- Phonon 40m synthesis remains blocked until the user accepts the gated model terms and authenticates to Hugging Face; no token was available in the environment.
-- Rendered light/dark layout and physical Android microphone/playback remain unverified.
-- The current page must be refreshed once to mount the newly installed client module.
+- Physical Android microphone/playback, WebView `AudioWorklet` support, screen-lock behavior and codec behavior remain device checks. Android emulation verifies layout/preferences only.
+- The live preview has been verified through real HTTP inference and client artifact/unit checks, but no physical microphone utterance was captured in this environment.
+- The current page must be refreshed once if the client HMR receiver has not already reloaded the new artifact.

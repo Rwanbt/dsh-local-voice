@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Local voice",
-    "description": "Local Parakeet dictation and interchangeable TTS, including Phonon 40m multilingual, with prebuilt Windows/macOS/Linux binaries and a guided Quick Start. Install models, save a Hugging Face token, test the microphone and read the latest answer directly from Plugins → Local voice. Models stay on the host; Android uses the authenticated DSH Mobile page. Phonon 40m weights are non-commercial CC BY-NC 4.0."
+    "description": "Local Parakeet dictation with live transcription previews and interchangeable TTS, including Phonon 40m multilingual, with prebuilt Windows/macOS/Linux binaries and a guided Quick Start. Install models, save a Hugging Face token, test the microphone and read the latest answer directly from Plugins → Local voice. Models stay on the host; Android uses the authenticated DSH Mobile page. Phonon 40m weights are non-commercial CC BY-NC 4.0."
   }
 }

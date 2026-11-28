@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       dictate: 'Dictate with Parakeet', start: 'Start recording', stop: 'Stop and transcribe', cancel: 'Cancel',
-      requesting: 'Requesting microphone…', recording: 'Recording…', transcribing: 'Transcribing…',
+      requesting: 'Requesting microphone…', recording: 'Recording…', transcribing: 'Transcribing…', liveTranscription: 'Live transcription', streamingFallback: 'Live preview is unavailable; final transcription will still work.',
       insert: 'Insert text', retry: 'Retry', empty: 'No speech was recognized.', failed: 'Voice operation failed.',
       conflict: 'The draft changed. Keep the transcript and insert it at the current cursor.',
       permission: 'Microphone permission was denied.', unavailable: 'Microphone capture is unavailable.',
@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
     };
     const fr = {
       dictate: 'Dicter avec Parakeet', start: 'Commencer l’enregistrement', stop: 'Arrêter et transcrire', cancel: 'Annuler',
-      requesting: 'Demande du microphone…', recording: 'Enregistrement…', transcribing: 'Transcription…',
+      requesting: 'Demande du microphone…', recording: 'Enregistrement…', transcribing: 'Transcription…', liveTranscription: 'Transcription en temps réel', streamingFallback: 'L’aperçu en temps réel est indisponible ; la transcription finale restera disponible.',
       insert: 'Insérer le texte', retry: 'Réessayer', empty: 'Aucune parole reconnue.', failed: 'L’opération vocale a échoué.',
       conflict: 'Le brouillon a changé. Conservez la transcription et insérez-la au curseur actuel.',
       permission: 'L’autorisation du microphone a été refusée.', unavailable: 'La capture du microphone est indisponible.',
@@ -119,7 +119,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-button:disabled{opacity:.45;cursor:not-allowed}
 .${PREFIX}-button[aria-pressed='true']{background:var(--dsw-alias-interactive-bg-hover-solid);color:var(--dsw-alias-state-business-primary)}
 .${PREFIX}-message{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.${PREFIX}-message.${PREFIX}-feedback{white-space:pre-wrap;overflow:visible;text-overflow:clip;line-height:1.45;max-height:96px;overflow-y:auto}
+.${PREFIX}-message.${PREFIX}-feedback,.${PREFIX}-message.${PREFIX}-preview{white-space:pre-wrap;overflow:visible;text-overflow:clip;line-height:1.45;max-height:96px;overflow-y:auto}
 .${PREFIX}-auto-label{font-size:11px;color:var(--dsw-alias-label-tertiary);flex:none}
 .${PREFIX}-callout{padding:10px 12px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);line-height:1.5}
 .${PREFIX}-setup-step{display:grid;gap:8px;padding:10px 0;border-bottom:0.5px solid var(--dsw-alias-border-l1)}
@@ -162,46 +162,217 @@ window.__ModuleLoader__.load({
       return bytes;
     }
 
+    const PCM_WORKLET = `
+      class PcmProcessor extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.buffer = new Int16Array(1600);
+          this.offset = 0;
+          this.position = 0;
+          this.received = 0;
+          this.flushing = false;
+          this.ratio = sampleRate / 16000;
+          this.taps = 63;
+          this.ring = new Float32Array(512);
+          this.coefficients = new Float32Array(this.taps);
+          if (this.ratio <= 1.0001) {
+            this.coefficients[0] = 1;
+          } else {
+            const cutoff = Math.min(0.225, 8000 / sampleRate);
+            const center = (this.taps - 1) / 2;
+            let gain = 0;
+            for (let tap = 0; tap < this.taps; tap++) {
+              const x = tap - center;
+              const sinc = x === 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * x) / (Math.PI * x);
+              const window = 0.54 - 0.46 * Math.cos(2 * Math.PI * tap / (this.taps - 1));
+              this.coefficients[tap] = sinc * window;
+              gain += this.coefficients[tap];
+            }
+            for (let tap = 0; tap < this.taps; tap++) this.coefficients[tap] /= gain;
+          }
+          this.port.onmessage = event => {
+            if (!event.data || event.data.type !== 'flush') return;
+            this.flushing = true;
+            this.drain(true);
+            if (this.offset > 0) this.emit(this.buffer.subarray(0, this.offset));
+            this.port.postMessage({ type: 'flushed' });
+          };
+        }
+        emit(samples) {
+          this.port.postMessage({ type: 'pcm', buffer: samples.buffer, length: samples.length }, [samples.buffer]);
+        }
+        sample(index) {
+          if (index < 0) return 0;
+          return this.ring[index % this.ring.length] || 0;
+        }
+        filtered(index) {
+          let value = 0;
+          for (let tap = 0; tap < this.taps; tap++) value += this.coefficients[tap] * this.sample(index - tap);
+          return value;
+        }
+        drain(final) {
+          while (Math.floor(this.position) < this.received && (final || Math.floor(this.position) + 1 < this.received)) {
+            const at = Math.floor(this.position);
+            const fraction = this.position - at;
+            const left = this.filtered(at);
+            const right = final && at + 1 >= this.received ? left : this.filtered(at + 1);
+            const value = left + (right - left) * fraction;
+            this.buffer[this.offset++] = Number.isFinite(value)
+              ? Math.max(-32768, Math.min(32767, Math.round(value * (value < 0 ? 32768 : 32767)))) : 0;
+            this.position += this.ratio;
+            if (this.offset === this.buffer.length) {
+              this.emit(this.buffer);
+              this.buffer = new Int16Array(1600);
+              this.offset = 0;
+            }
+          }
+        }
+        process(inputs) {
+          if (this.flushing) return true;
+          const input = inputs[0] && inputs[0][0];
+          if (!input) return true;
+          for (let index = 0; index < input.length; index++) {
+            this.ring[this.received % this.ring.length] = input[index];
+            this.received += 1;
+          }
+          this.drain(false);
+          return true;
+        }
+      }
+      registerProcessor('dsh-local-voice-pcm', PcmProcessor);
+    `;
+
+    function encodePcmWave(chunks, maximumSamples = Infinity) {
+      let total = 0;
+      for (const chunk of chunks) total += Math.min(chunk.length, Math.max(0, maximumSamples - total));
+      if (total === 0) throw new Error('empty');
+      const bytes = new Uint8Array(44 + total * 2);
+      const view = new DataView(bytes.buffer);
+      const text = (at, value) => { for (let index = 0; index < value.length; index++) bytes[at + index] = value.charCodeAt(index); };
+      text(0, 'RIFF'); view.setUint32(4, bytes.length - 8, true); text(8, 'WAVE'); text(12, 'fmt ');
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true); view.setUint32(28, 32000, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, total * 2, true);
+      let at = 44;
+      for (const chunk of chunks) {
+        const count = Math.min(chunk.length, Math.max(0, maximumSamples - (at - 44) / 2));
+        for (let index = 0; index < count; index++) { view.setInt16(at, chunk[index], true); at += 2; }
+        if (at === bytes.length) break;
+      }
+      return bytes;
+    }
+
     class Recording {
-      constructor(onDispose) {
+      constructor(onDispose, onPcm = null, onPcmFailure = null) {
         this.onDispose = onDispose;
+        this.onPcm = onPcm;
+        this.onPcmFailure = onPcmFailure;
         this.lifetime = new AbortController();
         this.stream = null;
         this.recorder = null;
         this.context = null;
+        this.source = null;
+        this.worklet = null;
+        this.gain = null;
         this.chunks = [];
+        this.pcmChunks = [];
         this.wakeLock = null;
         this.disposal = null;
+        this.mode = '';
+        this.flushWait = null;
+        this.onError = null;
+      }
+      disconnectGraph() {
+        try { this.source?.disconnect(); } catch { /* best effort */ }
+        try { this.worklet?.disconnect(); } catch { /* best effort */ }
+        try { this.gain?.disconnect(); } catch { /* best effort */ }
+        this.source = null; this.worklet = null; this.gain = null;
+      }
+      async startWorklet() {
+        const blob = new Blob([PCM_WORKLET], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        try { await this.context.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        this.source = this.context.createMediaStreamSource(this.stream);
+        this.worklet = new AudioWorkletNode(this.context, 'dsh-local-voice-pcm');
+        this.gain = this.context.createGain();
+        this.gain.gain.value = 0;
+        this.worklet.port.onmessage = event => {
+          if (this.lifetime.signal.aborted) return;
+          if (event.data?.type === 'flushed') { this.flushWait?.(); return; }
+          if (event.data?.type !== 'pcm' || !(event.data.buffer instanceof ArrayBuffer)) return;
+          const length = Number(event.data.length);
+          if (!Number.isSafeInteger(length) || length <= 0 || length * 2 > event.data.buffer.byteLength) return;
+          const samples = new Int16Array(event.data.buffer, 0, length);
+          this.pcmChunks.push(samples);
+          try { this.onPcm?.(samples); } catch { this.onError?.(new Error('interrupted')); }
+        };
+        this.worklet.onerror = () => {
+          if (this.lifetime.signal.aborted) return;
+          try { this.onPcmFailure?.(); } catch { /* capture error callback owns recovery */ }
+        };
+        this.source.connect(this.worklet);
+        this.worklet.connect(this.gain);
+        this.gain.connect(this.context.destination);
+        this.mode = 'pcm';
       }
       async start(onError) {
-        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('unavailable');
+        this.onError = onError;
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('unavailable');
         try {
-          this.stream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+          this.stream = await navigator.mediaDevices?.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false,
           });
         } catch (error) {
           if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') throw new Error('permission');
           if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') throw new Error('unavailable');
           throw error;
         }
+        if (!this.stream) throw new Error('unavailable');
         if (this.lifetime.signal.aborted) { this.stream.getTracks().forEach(track => track.stop()); throw new Error('interrupted'); }
         try {
-          this.context = new AudioContext();
+          const Context = window.AudioContext || window.webkitAudioContext;
+          if (!Context) throw new Error('unavailable');
+          try { this.context = new Context({ sampleRate: 16000 }); } catch { this.context = new Context(); }
           await this.context.resume();
-          this.recorder = new MediaRecorder(this.stream);
-          this.recorder.ondataavailable = event => { if (!this.lifetime.signal.aborted && event.data.size > 0) this.chunks.push(event.data); };
-          this.recorder.onerror = () => onError?.(new Error('interrupted'));
-          this.recorder.start(250);
+          if (this.onPcm && this.context.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+            try { await this.startWorklet(); } catch { this.disconnectGraph(); }
+          }
+          if (this.mode !== 'pcm') {
+            if (typeof MediaRecorder === 'undefined') throw new Error('unavailable');
+            this.recorder = new MediaRecorder(this.stream);
+            this.recorder.ondataavailable = event => { if (!this.lifetime.signal.aborted && event.data.size > 0) this.chunks.push(event.data); };
+            this.recorder.onerror = () => onError?.(new Error('interrupted'));
+            this.recorder.start(250);
+            this.mode = 'recorder';
+          }
           for (const track of this.stream.getTracks()) track.addEventListener('ended', () => onError?.(new Error('interrupted')), { once: true });
           try { this.wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
           if (this.lifetime.signal.aborted) throw new Error('interrupted');
         } catch (error) { await this.dispose(); throw error; }
       }
+      async flushPcm() {
+        if (!this.worklet) return true;
+        return await new Promise(resolve => {
+          let settled = false;
+          const done = value => { if (settled) return; settled = true; clearTimeout(timer); this.flushWait = null; resolve(value); };
+          const timer = setTimeout(() => done(false), 1500);
+          this.flushWait = () => done(true);
+          try { this.worklet.port.postMessage({ type: 'flush' }); } catch { done(false); }
+        });
+      }
       async stop(maximumSeconds) {
-        const recorder = this.recorder;
         const context = this.context;
-        if (!recorder || !context || recorder.state !== 'recording') throw new Error('empty');
+        if (!context || this.mode === '') throw new Error('empty');
         try {
+          if (this.mode === 'pcm') {
+            await this.flushPcm();
+            this.disconnectGraph();
+            this.stream?.getTracks().forEach(track => track.stop());
+            this.lifetime.signal.throwIfAborted();
+            return encodePcmWave(this.pcmChunks, Math.max(1, Math.floor(maximumSeconds * 16000)));
+          }
+          const recorder = this.recorder;
+          if (!recorder || recorder.state !== 'recording') throw new Error('empty');
           await new Promise((resolve, reject) => {
             recorder.onstop = () => resolve();
             recorder.onerror = () => reject(new Error('empty'));
@@ -228,6 +399,8 @@ window.__ModuleLoader__.load({
         if (this.disposal) return this.disposal;
         this.disposal = (async () => {
           this.lifetime.abort();
+          this.flushWait?.();
+          this.disconnectGraph();
           try { if (this.recorder?.state === 'recording') this.recorder.stop(); } catch { /* best effort */ }
           this.stream?.getTracks().forEach(track => track.stop());
           this.stream = null;
@@ -237,10 +410,133 @@ window.__ModuleLoader__.load({
           this.context = null;
           try { if (context && context.state !== 'closed') await context.close(); } catch { /* best effort */ }
           this.chunks = [];
+          this.pcmChunks = [];
           this.onDispose?.();
         })();
         return this.disposal;
       }
+    }
+
+    class StreamingUploader {
+      constructor(language, onPartial, onFailure, signal) {
+        this.language = language;
+        this.onPartial = onPartial;
+        this.onFailure = onFailure;
+        this.signal = signal;
+        this.id = null;
+        this.seq = 0;
+        this.queue = [];
+        this.flushing = null;
+        this.failed = null;
+        this.active = true;
+        this.opening = null;
+      }
+      push(samples) {
+        if (!this.active || this.failed || this.signal.aborted) return;
+        this.queue.push(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength));
+        void this.flush();
+      }
+      takeBody() {
+        let length = 0;
+        const parts = [];
+        while (this.queue.length > 0 && length < 256 * 1024) {
+          const first = this.queue[0];
+          const count = Math.min(first.length, 256 * 1024 - length);
+          parts.push(count === first.length ? first : first.slice(0, count));
+          if (count === first.length) this.queue.shift();
+          else this.queue[0] = first.slice(count);
+          length += count;
+        }
+        if (parts.length === 1) return parts[0];
+        const body = new Uint8Array(length);
+        let at = 0;
+        for (const part of parts) { body.set(part, at); at += part.length; }
+        return body;
+      }
+      async drain() {
+        while (this.queue.length > 0 && !this.failed && !this.signal.aborted) {
+          const body = this.takeBody();
+          const seq = this.seq++;
+          try {
+            const response = await voiceFetch(`/api/local-voice/stt/chunk?id=${encodeURIComponent(this.id)}&seq=${seq}`, {
+              method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body, signal: this.signal,
+            });
+            const result = await response.json();
+            if (result.type === 'partial' && typeof result.text === 'string' && result.text !== '' && !this.signal.aborted) this.onPartial(result.text);
+          } catch (error) {
+            if (this.signal.aborted) return;
+            this.failed = error;
+            this.onFailure?.(error);
+            this.cancel();
+          }
+        }
+      }
+      flush() {
+        if (!this.id || this.failed || !this.active || this.flushing) return this.flushing;
+        this.flushing = this.drain().finally(() => {
+          this.flushing = null;
+          if (this.queue.length > 0 && !this.failed && this.active) void this.flush();
+        });
+        return this.flushing;
+      }
+      async start() {
+        const opening = new AbortController();
+        this.opening = opening;
+        const signal = linkedSignal(this.signal, opening.signal);
+        try {
+          const response = await voiceFetch('/api/local-voice/stt/stream', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ language: this.language }), signal,
+          });
+          const result = await response.json();
+          if (typeof result.id !== 'string' || result.id === '') throw new Error('invalid stream');
+          if (this.signal.aborted || !this.active) {
+            void voiceFetch('/api/local-voice/stt/cancel', {
+              method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: result.id }), keepalive: true,
+            }).catch(() => undefined);
+            return;
+          }
+          this.id = result.id;
+          void this.flush();
+        } catch (error) {
+          if (this.signal.aborted || !this.active) return;
+          this.failed = error;
+          this.onFailure?.(error);
+        } finally {
+          if (this.opening === opening) this.opening = null;
+        }
+      }
+      cancel() {
+        this.active = false;
+        this.opening?.abort();
+        this.opening = null;
+        this.queue = [];
+        if (!this.id) return;
+        void voiceFetch('/api/local-voice/stt/cancel', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: this.id }), keepalive: true,
+        }).catch(() => undefined);
+      }
+    }
+
+    function linkedSignal(...signals) {
+      if (typeof AbortSignal.any === 'function') return AbortSignal.any(signals);
+      const controller = new AbortController();
+      const listeners = [];
+      const cleanup = () => {
+        for (const [signal, listener] of listeners) signal.removeEventListener('abort', listener);
+      };
+      const abort = event => {
+        if (controller.signal.aborted) return;
+        cleanup();
+        controller.abort(event.target.reason);
+      };
+      for (const signal of signals) {
+        if (signal.aborted) { cleanup(); controller.abort(signal.reason); break; }
+        const listener = event => abort(event);
+        listeners.push([signal, listener]);
+        signal.addEventListener('abort', listener, { once: true });
+      }
+      return controller.signal;
     }
 
     async function voiceFetch(path, options = {}) {
@@ -347,11 +643,19 @@ window.__ModuleLoader__.load({
       return 'failed';
     }
 
+    function captureLimit(stt) {
+      const duration = Math.max(0.1, Number(stt?.maxDurationSeconds) || 60);
+      const bytes = Math.max(45, Number(stt?.maxAudioBytes) || 4194304);
+      return Math.max(0.1, Math.min(duration, (bytes - 44) / 32000));
+    }
+
     function VoiceControls({ sessionId, inputActions, locked, onActiveChange, t, status, sttLanguage, openSettings, stopAuto, activeSession }) {
       const voiceStatus = useStore(status);
       const selectedLanguage = useStore(sttLanguage);
+      const maximumSeconds = captureLimit(voiceStatus.stt);
       const [phase, setPhase] = useState('idle');
       const [message, setMessage] = useState('');
+      const [preview, setPreview] = useState('');
       const [pending, setPending] = useState('');
       const current = useRef(null);
       const generation = useRef(0);
@@ -364,10 +668,11 @@ window.__ModuleLoader__.load({
         current.current = null;
         if (active) {
           clearTimeout(active.timer);
+          active.uploader?.cancel();
           active.abort.abort();
           void active.recording.dispose();
         }
-        setPending(''); setMessage(''); setPhase('idle');
+        setPreview(''); setPending(''); setMessage(''); setPhase('idle');
       }, []);
 
       const finish = useCallback(async () => {
@@ -376,9 +681,10 @@ window.__ModuleLoader__.load({
         active.phase = 'transcribing';
         const run = generation.current;
         clearTimeout(active.timer);
+        active.uploader?.cancel();
         setPhase('transcribing'); setMessage('');
         try {
-          const audio = await active.recording.stop(voiceStatus.stt.maxDurationSeconds || 60);
+          const audio = await active.recording.stop(maximumSeconds);
           if (run !== generation.current) return;
           const response = await voiceFetch(`/api/local-voice/stt?language=${encodeURIComponent(selectedLanguage)}`, {
             method: 'POST', headers: { 'content-type': 'audio/wav' }, body: audio, signal: active.abort.signal,
@@ -386,28 +692,44 @@ window.__ModuleLoader__.load({
           const result = await response.json();
           if (run !== generation.current) return;
           const text = String(result.text ?? '').trim();
-          if (text === '') { setMessage(t('empty')); setPhase('feedback'); return; }
+          if (text === '') { setPreview(''); setMessage(t('empty')); setPhase('feedback'); return; }
           if (!inputActions.insertText(text, active.span)) {
-            setPending(text); setMessage(t('conflict')); setPhase('feedback'); return;
+            setPreview(''); setPending(text); setMessage(t('conflict')); setPhase('feedback'); return;
           }
           setPhase('idle');
         } catch (error) {
           if (run !== generation.current) return;
           if (active.abort.signal.aborted) { setPhase('idle'); return; }
-          setMessage(t(failureKey(error))); setPhase('feedback');
+          setPreview(''); setMessage(t(failureKey(error))); setPhase('feedback');
         } finally { if (run === generation.current) current.current = null; }
-      }, [inputActions, selectedLanguage, t, voiceStatus.stt.maxDurationSeconds]);
+      }, [inputActions, maximumSeconds, selectedLanguage, t]);
 
       const start = useCallback(async () => {
         if (locked || current.current || !voiceStatus.stt.available) return;
         stopAuto();
         const run = ++generation.current;
         const active = {
-          recording: new Recording(() => { if (current.current === active) current.current = null; }),
+          recording: null, uploader: null,
           abort: new AbortController(), span: inputActions.captureInsertion(), phase: 'requesting', timer: null,
         };
+        const streaming = voiceStatus.stt.streaming?.available === true;
+        if (streaming) {
+          active.uploader = new StreamingUploader(selectedLanguage, text => {
+            if (run === generation.current && current.current === active && active.phase === 'recording') setPreview(text);
+          }, () => {
+            if (run === generation.current && current.current === active) { setPreview(''); setMessage(t('streamingFallback')); }
+          }, active.abort.signal);
+        }
+        active.recording = new Recording(
+          () => { if (current.current === active && active.phase !== 'transcribing') current.current = null; },
+          active.uploader ? samples => active.uploader.push(samples) : null,
+          () => {
+            if (run !== generation.current || current.current !== active || active.phase !== 'recording') return;
+            void finish();
+          },
+        );
         current.current = active;
-        setPending(''); setMessage(''); setPhase('requesting');
+        setPreview(''); setPending(''); setMessage(''); setPhase('requesting');
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         try {
           await active.recording.start(error => {
@@ -417,20 +739,23 @@ window.__ModuleLoader__.load({
           });
           if (run !== generation.current || current.current !== active) return;
           active.phase = 'recording'; setPhase('recording');
-          active.timer = setTimeout(() => { void finish(); }, (voiceStatus.stt.maxDurationSeconds || 60) * 1000);
+          active.timer = setTimeout(() => { void finish(); }, Math.max(1, Math.floor(maximumSeconds * 1000)));
+          if (active.uploader && active.recording.mode === 'pcm') await active.uploader.start();
+          else if (active.uploader) { active.uploader.cancel(); active.uploader = null; setMessage(t('streamingFallback')); }
+          if (run !== generation.current || current.current !== active) return;
         } catch (error) {
           await active.recording.dispose();
           if (run === generation.current) {
             current.current = null; setMessage(t(failureKey(error))); setPhase('feedback');
           }
         }
-      }, [cancel, finish, inputActions, locked, stopAuto, t, voiceStatus.stt.available, voiceStatus.stt.maxDurationSeconds]);
+      }, [cancel, finish, inputActions, locked, maximumSeconds, selectedLanguage, stopAuto, t, voiceStatus.stt.available, voiceStatus.stt.streaming?.available]);
 
       useEffect(() => {
         cancel();
         stopAuto();
         activeSession.set(sessionId);
-        return () => { if (activeSession.getSnapshot() === sessionId) activeSession.set(null); };
+        return () => { cancel(); if (activeSession.getSnapshot() === sessionId) activeSession.set(null); };
       }, [activeSession, cancel, sessionId, stopAuto]);
       useEffect(() => {
         const blur = () => { if (current.current?.phase === 'recording') cancel(); };
@@ -455,9 +780,11 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: `${PREFIX}-row`, 'data-voice-activity': phase, role: 'status' },
         h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t(pending ? 'cancel' : 'cancel'), onClick: cancel }, icon('close')),
-        h('span', { className: `${PREFIX}-message${phase === 'feedback' ? ` ${PREFIX}-feedback ${PREFIX}-error` : ''}`, title: pending || message, 'aria-live': 'polite' },
+        h('span', { className: `${PREFIX}-message${phase === 'feedback' ? ` ${PREFIX}-feedback ${PREFIX}-error` : preview ? ` ${PREFIX}-preview` : ''}`, title: pending || message || preview, 'aria-live': 'polite' },
           (phase === 'requesting' || phase === 'transcribing') && icon('spinner', 14),
-          phase === 'feedback' ? (pending || message) : t(phase)),
+          phase === 'feedback' ? (pending || message) : preview
+            ? h(React.Fragment, null, h('span', { className: `${PREFIX}-auto-label` }, t('liveTranscription')), preview)
+            : (message || t(phase))),
         phase === 'recording' && h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('stop'), onClick: () => { void finish(); } }, icon('stop')),
         phase === 'feedback' && pending && h('button', {
           type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, onClick: () => {
@@ -851,6 +1178,7 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, onClick: () => { void refresh(); } }, t('retry'))),
         h('dl', { className: `${PREFIX}-status` },
           h('dt', null, t('stt')), h('dd', null, `${sttState} · ${voiceStatus.stt.name ?? 'Parakeet'}`),
+          h('dt', null, t('liveTranscription')), h('dd', null, voiceStatus.stt.streaming?.available ? t('ready') : t('unavailable')),
           voiceStatus.platform && h('dt', null, t('platform')), voiceStatus.platform && h('dd', null, voiceStatus.platform),
           h('dt', null, `${t('model')} STT`), h('dd', null, voiceStatus.stt.modelDirectory || t('unavailable')),
           voiceStatus.stt.executable && h('dt', null, t('executable')), voiceStatus.stt.executable && h('dd', null, voiceStatus.stt.executable),
@@ -938,7 +1266,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         const status = createStore({
-          stt: { available: false, name: 'Parakeet', languages: ['auto'], maxDurationSeconds: 60, maxAudioBytes: 4194304 },
+          stt: { available: false, name: 'Parakeet', languages: ['auto'], maxDurationSeconds: 60, maxAudioBytes: 4194304, streaming: { available: false } },
           tts: { available: false, engine: 'phonon', languages: ['fr', 'en', 'de', 'es', 'pt'] },
           error: null,
         });

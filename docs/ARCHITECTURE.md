@@ -4,13 +4,16 @@
 
 ```text
 Android / browser
-  ├─ getUserMedia + MediaRecorder + Web Audio resampling
-  ├─ POST /api/local-voice/stt (PCM16 mono 16 kHz WAV)
+  ├─ getUserMedia + AudioWorklet ── mono PCM16 16 kHz, 100 ms frames
+  │    └─ MediaRecorder + Web Audio fallback for final-only transcription
+  ├─ POST /api/local-voice/stt/stream|chunk|cancel
+  ├─ POST /api/local-voice/stt (complete PCM16 mono 16 kHz WAV fallback)
   ├─ POST /api/local-voice/tts (JSON text)
   └─ POST /api/local-voice/speak (sessionId + messageId)
            │ authenticated DSH WebServer routes
            ▼
 Host bundle
+  ├─ bounded memory-only streaming sessions ── provisional previews
   ├─ DSH speechToText registry ── Parakeet provider ── Rust JSON-lines worker ── ONNX Runtime
   └─ TTS selector
        ├─ phonon ── ptts CLI ── local/HF checkpoint
@@ -30,6 +33,22 @@ The browser never receives model paths as authority, never submits a prompt from
 - cancellation: rejects the caller immediately, while the serialized native inference is allowed to settle before the next request.
 
 The Rust worker owns the expensive model. It loads once, handles one inference at a time, keeps stdout exclusively for JSON-lines protocol messages, and bounds decoded WAV and request-line sizes.
+
+## Live STT preview
+
+`lib/stt/streaming.js` adds a plugin-local streaming session layer without changing DSH's batch-only `SpeechProvider` contract:
+
+- `POST /stt/stream` validates the language, prepares Parakeet and returns an opaque session id plus PCM16 capabilities;
+- `POST /stt/chunk?id=…&seq=…` accepts at most 256 KiB of little-endian PCM16 mono 16 kHz audio, enforces contiguous sequence numbers and returns either `accepted` or a provisional `partial`;
+- `POST /stt/cancel` aborts the preview session and releases its buffer; the browser then sends its locally retained complete WAV through `POST /stt` for the authoritative final pass.
+
+At most four sessions exist. Each session is limited by `maxAudioBytes`, `maxDurationSeconds` and 4,096 chunk objects, expires after 45 seconds without a chunk, stores audio only in memory, and is disposed with the plugin. Invalid sequence numbers, malformed PCM, oversized input, cancellation and engine failures close the session rather than accepting ambiguous state.
+
+Parakeet does not expose a streaming encoder cache in the bundled ONNX export. Provisional text therefore comes from re-transcribing the captured prefix at 1, 3, 5 … 13, 23, 33 … seconds. This matches the Murmure/Unifia preview model and is explicitly not native token streaming. The final pass always re-reads the complete recording, so preview revisions never become prompt text.
+
+The browser uses a blob-backed `AudioWorklet` processor with a 63-tap windowed-sinc FIR anti-alias filter, continuous cross-block history and 100 ms PCM16 frames. One upload is in flight at a time; later frames remain in a duration-bounded client queue. Stop cancels the preview uploader before stopping capture, so a failed flush cannot leave chunks in flight, then `POST /stt` transcribes the locally retained complete WAV. Provisional text is rendered only in the expanded activity row, never inserted into the draft. Final insertion keeps the original revision-guarded `inputActions` span and conflict handling.
+
+Ordinary HTTP chunk requests are deliberate: DSH Mobile already proxies them through its authenticated gateway, while third-party WebSocket upgrade paths require separate administrator approval.
 
 ## TTS contract
 
@@ -56,5 +75,6 @@ Automatic read-aloud is off by default. The preference is browser-local. An auth
 - Missing executable/model: visible unavailable state, no fallback to a cloud engine.
 - Invalid audio/request: bounded 4xx response with a stable code.
 - Engine failure: generic 5xx code; raw process output and host paths are not returned to the browser.
-- Client disconnect: aborts the route and engine operation where the engine supports it.
+- Client disconnect: aborts the route and engine operation where the engine supports it; streaming sessions are destroyed and their buffers released.
+- Streaming failure: cancels the host session and retries only the final complete WAV through the existing batch route; no partial hypothesis is inserted as final text.
 - Playback denial: the speaker action remains visible and can be retried by a user gesture.

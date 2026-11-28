@@ -4,7 +4,7 @@ Local voice for DeepSeek Harness: **Parakeet TDT 0.6B v3** for speech-to-text an
 
 The bundle adds:
 
-- a microphone control beside the composer; transcripts are inserted into the existing draft, never submitted automatically;
+- a microphone control beside the composer with live PCM16 transcription previews; only the final transcript is inserted into the existing draft, never submitted automatically;
 - two compact actions under the latest finalized assistant answer: a speaker to read it and a speaker with an **A** badge to toggle automatic read-aloud;
 - automatic read-aloud settings stored independently for desktop and mobile devices;
 - separate recognition and synthesis language preferences;
@@ -36,6 +36,14 @@ Prebuilt binaries are selected automatically for the host OS and architecture. N
 5. Click **Test speech recognition**, allow the microphone, and speak for three seconds.
 
 The setup panel shows progress and actionable errors for each step. Parakeet loads automatically on later DSH starts.
+
+## Real-time speech to text
+
+Click the microphone and speak. While recording, the control expands under the composer and displays a live transcript. Audio is captured as mono PCM16, resampled to 16 kHz in an `AudioWorklet` in 100 ms frames, then uploaded in ordered batches to the authenticated DSH host. The first provisional transcript is requested after one second, then every two seconds up to 15 seconds and every ten seconds thereafter. Press **Stop** to run the final transcription over the complete recording; only that final text is inserted into the draft.
+
+Parakeet is a batch model: these live hypotheses are periodic re-transcriptions of the captured prefix, the same preview approach used by Murmure and Unifia's Parakeet dictation, not native token-by-token streaming. If `AudioWorklet` is unavailable, the plugin uses the existing `MediaRecorder` path. If the streaming connection fails, it sends the locally retained complete WAV through the existing batch route. In both cases, final transcription still works.
+
+The stream is memory-only and bounded by the configured duration and byte limits. Stop and cancel abort it immediately, an in-flight disconnect aborts it, inactive sessions expire after 45 seconds, and plugin unload disposes every session. It uses ordinary same-origin HTTP requests, so DSH Mobile does not need an additional WebSocket allowlist entry.
 
 ## Playback controls
 
@@ -127,7 +135,7 @@ The UI and assistant-message action do not change when the engine changes. STT p
 
 Open the authenticated DSH Mobile page on the phone and use the same microphone/speaker controls. DSH Mobile already permits microphone capture on its proxied GUI and `blob:` media playback. Audio is generated on the DSH host and streamed to the phone; model weights are not uploaded.
 
-A secure context is required for `getUserMedia`. Use the paired DSH Mobile HTTPS/LAN route, not a bare remote HTTP page. Physical Android playback, microphone permission, screen lock and codec behavior remain device checks.
+A secure context is required for `getUserMedia`. Use the paired DSH Mobile HTTPS/LAN route, not a bare remote HTTP page. The live preview uses `AudioWorklet` when the WebView provides it and falls back to final-only `MediaRecorder` transcription otherwise. Physical Android playback, microphone permission, screen lock, `AudioWorklet` support and codec behavior remain device checks.
 
 ## Privacy and security
 
