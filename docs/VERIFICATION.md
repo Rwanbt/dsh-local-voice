@@ -9,7 +9,8 @@ Verified on 2026-11-28 (Europe/Paris).
 - Rust `1.95.0`, Cargo `1.95.0`.
 - Parakeet sidecar: `ort = 2.0.0-rc.15`, API 23, ONNX Runtime 1.31.0, `tls-rustls`.
 - Phonon CLI `0.7.1`; official archives verified for Linux x64/ARM64, Windows x64 and macOS x64/ARM64.
-- Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS ARM64. Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel; its release build succeeded on CI, and the packaging check was corrected locally after the run.
+- Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS x64/ARM64. Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel.
+- Final multiplatform workflow run [`46170676855`](https://github.com/Rwanbt/dsh-local-voice/actions/runs/46170676855): all seven jobs succeeded, including the Intel macOS dynamic-runtime smoke test and Windows ARM64.
 - `cargo check --locked --features dynamic`: exit 0.
 
 ## Executed checks
@@ -19,8 +20,9 @@ Verified on 2026-11-28 (Europe/Paris).
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
-- Linux x64 Parakeet binary SHA-256: `39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1`.
-- `ldd` on the Parakeet binary: only standard host C/C++ runtime libraries; ONNX Runtime is statically linked.
+- Linux x64 Parakeet binary SHA-256: `903ee5fe9923da5acc24e2bf481c949b1b9323648c878701c4ec483f5d47373b`; the CI-built replacement requires at most GLIBC 2.38 instead of the previous local build's GLIBC 2.43.
+- Intel macOS Parakeet binary SHA-256: `b34f59be7ec644af04969289a6504a21eeebecf479755c444004269f961a7773`; CI verified that the sibling ONNX Runtime dylib loads before a missing model is reported.
+- `ldd` on the Linux Parakeet binary: only standard host C/C++ runtime libraries; ONNX Runtime is statically linked.
 - Bundle installed through Plugin Manager; `include:local-voice` and `include:speech-to-text` are active.
 - `GET /api/local-voice/status`: HTTP 200 with platform diagnostics, Parakeet `ready`, and guided setup status.
 - `POST /api/local-voice/setup/parakeet`: HTTP 202; idempotent ready state for the installed verified model.
@@ -29,6 +31,7 @@ Verified on 2026-11-28 (Europe/Paris).
 - `POST /api/local-voice/prepare`: HTTP 200; real Parakeet weights loaded in about 2.6 s.
 - Automatic Parakeet preparation on plugin activation: verified `ready` after reactivation without a manual prepare call.
 - Real French fixture transcription through `/api/local-voice/stt`: HTTP 200, expected transcript, 0.856 s inference.
+- Final Linux x64 sidecar end-to-end check: Phonon generated a 24 kHz WAV, it was resampled to canonical 16 kHz PCM16, and Parakeet returned the exact English transcript in 0.612 s inference.
 - Phonon TTS pipeline with the public `gradium/phonon-31m-en` model: generated a valid 24 kHz mono PCM16 WAV (119,084 bytes) in 0.46 s for 2.48 s of speech.
 - Phonon 40m without Hugging Face authentication: stable `model_auth_required` classification (gated model).
 - Invalid token submission to `/api/local-voice/hf-token`: HTTP 400 with stable `model_auth_failed`; token cache writes are unit-tested with mode `0600`.

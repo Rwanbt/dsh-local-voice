@@ -41,7 +41,7 @@ No model weights, checkpoints, voices, README files, or placeholder executables 
 | `linux-arm64` | `aarch64-unknown-linux-gnu` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/linux-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-arm64/ptts) |
 | `win32-x64` | `x86_64-pc-windows-msvc` | Built by GitHub Actions and committed as [dsh-parakeet-stt.exe](../bin/win32-x64/dsh-parakeet-stt.exe) | Downloaded, verified, and committed as [ptts.exe](../bin/win32-x64/ptts.exe) |
 | `win32-arm64` | `aarch64-pc-windows-msvc` | Built successfully by the optional GitHub Actions job and committed as [dsh-parakeet-stt.exe](../bin/win32-arm64/dsh-parakeet-stt.exe) | Uses the verified x64 Phonon CLI through Windows ARM64 x64 emulation |
-| `darwin-x64` | `x86_64-apple-darwin` | Release build succeeded with the `dynamic` Cargo feature and pinned [ONNX Runtime dylib](../bin/darwin-x64/libonnxruntime.1.23.2.dylib); packaging check corrected after CI | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
+| `darwin-x64` | `x86_64-apple-darwin` | Built and smoke-tested by GitHub Actions with the `dynamic` Cargo feature and pinned [ONNX Runtime dylib](../bin/darwin-x64/libonnxruntime.1.23.2.dylib); committed as [dsh-parakeet-stt](../bin/darwin-x64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
 | `darwin-arm64` | `aarch64-apple-darwin` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/darwin-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/darwin-arm64/ptts) |
 
 ## Parakeet build
@@ -55,25 +55,17 @@ The source of truth is [native/parakeet-stt/Cargo.toml](../native/parakeet-stt/C
 - static ONNX Runtime linking through `ort-sys` for Linux and Windows;
 - an optional `dynamic` Cargo feature for Intel macOS, which loads a sibling `libonnxruntime.1.23.2.dylib` because `ort-sys` publishes no Intel macOS static distribution.
 
-The Linux x64 executable was rebuilt from the current source with:
-
-```bash
-cargo test --locked --manifest-path native/parakeet-stt/Cargo.toml
-cargo build --release --locked --manifest-path native/parakeet-stt/Cargo.toml
-install -m 0755 \
-  native/parakeet-stt/target/release/dsh-parakeet-stt \
-  bin/linux-x64/dsh-parakeet-stt
-```
+The Linux x64 executable was built on `ubuntu-24.04` by GitHub Actions and downloaded from the successful [`46170676855`](https://github.com/Rwanbt/dsh-local-voice/actions/runs/46170676855) run. This avoids the GLIBC 2.43 requirement of the original local build.
 
 Results:
 
-- `cargo test`: exit 0; 9 passed, 0 failed.
-- Release build: exit 0.
+- Native tests: exit 0; 9 passed, 0 failed.
 - `ldd`: no `libonnxruntime` dependency; only the normal ELF host runtime libraries are listed.
+- Highest required GLIBC symbol version: 2.38.
 - No-argument smoke test: exit 1, zero stdout bytes, and `[parakeet-stt] missing --model-dir <dir>` on stderr.
-- Size: 24,832,376 bytes.
-- SHA-256: `39da759d650c27af2af478c71b9aedd2da9f1e990a4a2d2f7baf4c87ba3336a1`.
-- Real-model French transcription revalidated with ONNX Runtime 1.31.0.
+- Size: 24,809,768 bytes.
+- SHA-256: `903ee5fe9923da5acc24e2bf481c949b1b9323648c878701c4ec483f5d47373b`.
+- Real model load revalidated with ONNX Runtime 1.31.0.
 
 The sidecar still requires the four separate model files (`nemo128.onnx`, `encoder-model.int8.onnx`, `decoder_joint-model.int8.onnx`, and `vocab.txt`) in `--model-dir`.
 
@@ -122,7 +114,7 @@ Phonon is dual licensed under MIT or Apache-2.0. The upstream license texts are 
 
 ## GitHub Actions workflow
 
-[.github/workflows/voice-binaries.yml](../.github/workflows/voice-binaries.yml) runs on manual dispatch and pushes to `main` that change the workflow, native sidecar, Phonon fetch script, or Intel macOS runtime fetcher. It does not create a GitHub release.
+[.github/workflows/voice-binaries.yml](../.github/workflows/voice-binaries.yml) runs on manual dispatch and pushes to `main` that change the workflow, native sidecar, Phonon fetch script, or Intel macOS runtime fetcher. It does not create a GitHub release. The final verified run is [`46170676855`](https://github.com/Rwanbt/dsh-local-voice/actions/runs/46170676855).
 
 The validation job:
 
