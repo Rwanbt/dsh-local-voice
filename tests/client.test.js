@@ -47,7 +47,7 @@ test('client module loads and registers composer, answer and settings surfaces',
 test('voice components render accessible controls without a live browser', async () => {
   const { registrations } = await loadClient();
   const status = store({
-    stt: { available: true, name: 'Parakeet', modelDirectory: '/models/parakeet', maxDurationSeconds: 60 },
+    stt: { available: true, name: 'Parakeet', modelDirectory: '/models/parakeet', executable: '/bin/parakeet', hasExecutable: true, maxDurationSeconds: 60 },
     tts: { available: true, engine: 'phonon', model: 'hf://gradium/phonon-40m-multilingual', authConfigured: false },
     setup: { parakeet: { phase: 'ready' }, phonon: { phase: 'auth_required' } },
   });

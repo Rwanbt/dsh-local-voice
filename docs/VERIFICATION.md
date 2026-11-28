@@ -23,6 +23,7 @@ Verified on 2026-11-28 (Europe/Paris).
 - Bundle installed through Plugin Manager; `include:local-voice` and `include:speech-to-text` are active.
 - `GET /api/local-voice/status`: HTTP 200 with platform diagnostics, Parakeet `ready`, and guided setup status.
 - `POST /api/local-voice/setup/parakeet`: HTTP 202; idempotent ready state for the installed verified model.
+- Real Node installer smoke test into a fresh temporary directory: downloaded, verified, extracted and atomically installed the full pinned Parakeet archive; temporary test directory removed afterward.
 - `POST /api/local-voice/setup/phonon`: HTTP 202; progresses to `auth_required` without a Hugging Face token.
 - `POST /api/local-voice/prepare`: HTTP 200; real Parakeet weights loaded in about 2.6 s.
 - Automatic Parakeet preparation on plugin activation: verified `ready` after reactivation without a manual prepare call.

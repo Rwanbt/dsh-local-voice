@@ -20,6 +20,8 @@ const audio = await setup.preparePhonon({ config, signal, onProgress });
 
 `setupManager` is also exported as a default-config singleton. A Host that has per-plugin configuration should use `createSetupManager({ config })` instead, so the user's `parakeetModelDirectory` and Phonon settings are bound to that manager.
 
+The DSH Host exposes authenticated `POST /api/local-voice/setup/parakeet`, `POST /api/local-voice/setup/phonon`, and `POST /api/local-voice/setup/cancel` routes. Start routes return HTTP 202 with an `operationId` plus current setup status. Cancel accepts `{ operationId }`, aborts that operation, and lets the setup manager clean temporary files. Status is included in `GET /api/local-voice/status`.
+
 ### Constructor options
 
 ```js

@@ -124,10 +124,12 @@ jobs:
             key: darwin-x64
             runner: macos-15-intel
             optional: true
+            rustflags: '-C link-arg=-undefined -C link-arg=dynamic_lookup'
           - target: aarch64-apple-darwin
             key: darwin-arm64
             runner: macos-15
             optional: false
+            rustflags: '-C link-arg=-undefined -C link-arg=dynamic_lookup'
 
     steps:
       - name: Check out repository
@@ -147,6 +149,8 @@ jobs:
           exit 1
 
       - name: Build release sidecar
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
         run: >-
           cargo build --release --locked
           --manifest-path native/parakeet-stt/Cargo.toml
