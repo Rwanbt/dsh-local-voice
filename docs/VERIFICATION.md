@@ -42,6 +42,8 @@ Verified on 2026-11-28 (Europe/Paris).
 - Android emulation check: the compact action row stays below the answer and does not reduce composer width; `dsh-local-voice:autoRead:mobile` is stored independently from the desktop key.
 - Web Audio check: clicking the answer speaker calls `/api/local-voice/speak`, receives HTTP 200, decodes the WAV in a running `AudioContext`, and starts an `AudioBufferSourceNode`.
 - Real Phonon catalog check: `ptts --list-voices` returned 103 entries including the default voice and 15 French catalog voices; selecting Noémie by catalog ID produced a valid 24 kHz WAV.
+- Language/voice GUI check: French shows 15 voices and selects Noémie; English shows 37 voices and selects Zoey; the TTS request contains the language-compatible voice ID.
+- Theme GUI check: comboboxes inherit DSH light/dark `color-scheme`, use a 10 px radius, and render dark text on light backgrounds or light text on dark backgrounds, including native options.
 
 ## Not verified
 

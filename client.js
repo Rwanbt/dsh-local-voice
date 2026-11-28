@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
       speak: 'Read this answer aloud', speaking: 'Preparing speech…', playing: 'Reading aloud…', stopReading: 'Stop reading', playbackFailed: 'Playback failed. Tap to retry.',
       autoDevice: 'Automatic read-aloud on this device',
       settings: 'Local voice', status: 'Engine status', stt: 'Speech to text', tts: 'Text to speech',
-      ready: 'Ready', installed: 'Engine installed', unavailable: 'Unavailable', language: 'Speech language', sttLanguage: 'Recognition language', ttsLanguage: 'Synthesis language', ttsVoice: 'Voice', defaultVoice: 'Default voice', voiceDescription: 'Voice description', refreshVoices: 'Refresh voices', loadingVoices: 'Loading voices…', voiceListFailed: 'Unable to load the voice catalog.', test: 'Test speech',
+      ready: 'Ready', installed: 'Engine installed', unavailable: 'Unavailable', language: 'Speech language', sttLanguage: 'Recognition language', ttsLanguage: 'Synthesis language', ttsVoice: 'Voice', defaultVoice: 'Default voice', voiceDescription: 'Voice description', voicesForLanguage: 'Voices for {language}', refreshVoices: 'Refresh voices', loadingVoices: 'Loading voices…', voiceListFailed: 'Unable to load the voice catalog.', test: 'Test speech',
       testPlaceholder: 'Text to synthesize', model: 'Model', licenseNote: 'Phonon 40m multilingual weights are CC BY-NC 4.0: non-commercial use only.',
       firstDownload: 'First use downloads the model from Hugging Face and requires accepted terms plus HF_TOKEN or a saved login.',
       loadModel: 'Load Parakeet model', preparing: 'Loading model…', loadFailed: 'Model loading failed. Check the directory and retry.', retry: 'Retry', setupHint: 'Set parakeetModelDirectory in the bundle configuration, then load the model.',
@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
       speak: 'Lire cette réponse à voix haute', speaking: 'Préparation de la parole…', playing: 'Lecture en cours…', stopReading: 'Arrêter la lecture', playbackFailed: 'La lecture a échoué. Appuyez pour réessayer.',
       autoDevice: 'Lecture automatique sur cet appareil',
       settings: 'Voix locale', status: 'État des moteurs', stt: 'Reconnaissance vocale', tts: 'Synthèse vocale',
-      ready: 'Prêt', installed: 'Moteur installé', unavailable: 'Indisponible', language: 'Langue de synthèse', sttLanguage: 'Langue de reconnaissance', ttsLanguage: 'Langue de synthèse', ttsVoice: 'Voix', defaultVoice: 'Voix par défaut', voiceDescription: 'Description de la voix', refreshVoices: 'Actualiser les voix', loadingVoices: 'Chargement des voix…', voiceListFailed: 'Impossible de charger le catalogue de voix.', test: 'Tester la voix',
+      ready: 'Prêt', installed: 'Moteur installé', unavailable: 'Indisponible', language: 'Langue de synthèse', sttLanguage: 'Langue de reconnaissance', ttsLanguage: 'Langue de synthèse', ttsVoice: 'Voix', defaultVoice: 'Voix par défaut', voiceDescription: 'Description de la voix', voicesForLanguage: 'Voix pour {language}', refreshVoices: 'Actualiser les voix', loadingVoices: 'Chargement des voix…', voiceListFailed: 'Impossible de charger le catalogue de voix.', test: 'Tester la voix',
       testPlaceholder: 'Texte à synthétiser', model: 'Modèle', licenseNote: 'Les poids Phonon 40m multilingue sont sous licence CC BY-NC 4.0 : usage non commercial uniquement.',
       firstDownload: 'La première utilisation télécharge le modèle depuis Hugging Face et exige l’acceptation des conditions ainsi que HF_TOKEN ou une session enregistrée.',
       loadModel: 'Charger le modèle Parakeet', preparing: 'Chargement du modèle…', loadFailed: 'Le chargement du modèle a échoué. Vérifiez le dossier et réessayez.', retry: 'Réessayer', setupHint: 'Définissez parakeetModelDirectory dans la configuration du bundle, puis chargez le modèle.',
@@ -87,6 +87,12 @@ window.__ModuleLoader__.load({
       return /Android|iPhone|iPad|iPod|Mobile/i.test(userAgent || '') || coarse ? 'mobile' : 'desktop';
     }
 
+    function voiceForLanguage(voices, language, selectedVoice) {
+      const selected = voices.find(voice => voice.id === selectedVoice);
+      if (selected?.language === language) return selectedVoice;
+      return voices.find(voice => voice.language === language)?.id ?? 'default';
+    }
+
     function icon(name, size = 18) {
       const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
       if (name === 'mic') return h('svg', common,
@@ -128,8 +134,12 @@ window.__ModuleLoader__.load({
 .${PREFIX}-status dt{color:var(--dsw-alias-label-tertiary)}
 .${PREFIX}-status dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .${PREFIX}-field{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.${PREFIX}-field select,.${PREFIX}-field input{min-width:0;border:0.5px solid var(--dsw-alias-border-l1);border-radius:6px;padding:7px 9px;background:transparent;color:inherit;font:inherit}
-.${PREFIX}-field input{flex:1}
+.${PREFIX}-field input{min-width:0;flex:1;border:0.5px solid var(--dsw-alias-border-l1);border-radius:10px;padding:9px 11px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-module-platform,transparent));color:var(--dsw-alias-label-primary,inherit);font:inherit}
+.${PREFIX}-field select{min-width:180px;max-width:100%;appearance:none;border:0.5px solid var(--dsw-alias-border-l1);border-radius:10px;padding:9px 34px 9px 12px;background-color:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-module-platform,#202124));background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;color:var(--dsw-alias-label-primary,inherit);font:inherit;cursor:pointer;color-scheme:inherit}
+.${PREFIX}-field select:hover:not(:disabled){border-color:var(--dsw-alias-border-l2,var(--dsw-alias-border-l1))}
+.${PREFIX}-field select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.${PREFIX}-field select:disabled{opacity:.5;cursor:not-allowed}
+.${PREFIX}-field select option,.${PREFIX}-field select optgroup{background-color:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-module-platform,#202124));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-note{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5}
 .${PREFIX}-spin{animation:dshlv-spin .9s linear infinite}
 @keyframes dshlv-spin{to{transform:rotate(360deg)}}
@@ -457,10 +467,12 @@ window.__ModuleLoader__.load({
         phase === 'feedback' && !pending && h('button', { type: 'button', className: `${PREFIX}-button`, 'aria-label': t('retry'), onClick: () => { void start(); } }, icon('mic')));
     }
 
-    function SpeakAction({ sessionId, messageId, t, status, ttsLanguage, ttsVoice, autoRead, setAutoRead, stopAuto }) {
+    function SpeakAction({ sessionId, messageId, t, status, ttsLanguage, ttsVoice, voiceCatalog, autoRead, setAutoRead, stopAuto }) {
       const voiceStatus = useStore(status);
       const selectedLanguage = useStore(ttsLanguage);
       const selectedVoice = useStore(ttsVoice);
+      const voices = useStore(voiceCatalog).voices;
+      const effectiveVoice = voiceForLanguage(voices, selectedLanguage, selectedVoice);
       const automatic = useStore(autoRead);
       const [phase, setPhase] = useState('idle');
       const audioRef = useRef(null);
@@ -486,7 +498,7 @@ window.__ModuleLoader__.load({
         try {
           const response = await voiceFetch('/api/local-voice/speak', {
             method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ sessionId, messageId, language: selectedLanguage, voice: selectedVoice }), signal: controller.signal,
+            body: JSON.stringify({ sessionId, messageId, language: selectedLanguage, voice: effectiveVoice }), signal: controller.signal,
           });
           if (controller.signal.aborted || requestId !== latestSpeechRequest || !mountedRef.current) return;
           const blob = await response.blob();
@@ -501,7 +513,7 @@ window.__ModuleLoader__.load({
         } catch (error) {
           if (!controller.signal.aborted && mountedRef.current) setPhase('error');
         }
-      }, [messageId, selectedLanguage, selectedVoice, sessionId, stopAuto, voiceStatus.tts.available]);
+      }, [effectiveVoice, messageId, selectedLanguage, sessionId, stopAuto, voiceStatus.tts.available]);
 
       useEffect(() => {
         mountedRef.current = true;
@@ -681,15 +693,17 @@ window.__ModuleLoader__.load({
         feedback && h('p', { className: `${PREFIX}-note ${PREFIX}-error`, role: 'status' }, feedback));
     }
 
-    function VoiceSettings({ t, status, autoRead, setAutoRead, sttLanguage, ttsLanguage, ttsVoice, refresh, stopAuto }) {
+    function VoiceSettings({ t, status, autoRead, setAutoRead, sttLanguage, ttsLanguage, ttsVoice, voiceCatalog, loadVoices, refresh, stopAuto }) {
       const voiceStatus = useStore(status);
       const automatic = useStore(autoRead);
       const recognitionLanguage = useStore(sttLanguage);
       const synthesisLanguage = useStore(ttsLanguage);
       const selectedVoice = useStore(ttsVoice);
-      const [voices, setVoices] = useState([{ id: 'default', name: 'default', language: 'auto', description: '' }]);
-      const [loadingVoices, setLoadingVoices] = useState(false);
-      const [voiceError, setVoiceError] = useState('');
+      const catalog = useStore(voiceCatalog);
+      const voices = catalog.voices;
+      const loadingVoices = catalog.loading;
+      const voiceError = catalog.error;
+      const effectiveVoice = voiceForLanguage(voices, synthesisLanguage, selectedVoice);
       const [sample, setSample] = useState('Bonjour, je suis votre assistant vocal local.');
       const [testing, setTesting] = useState(false);
       const [preparing, setPreparing] = useState(false);
@@ -704,24 +718,6 @@ window.__ModuleLoader__.load({
       const testAudioRef = useRef(null);
       const sttAbortRef = useRef(null);
       const sttRecordingRef = useRef(null);
-      const voicesAbortRef = useRef(null);
-      const loadVoices = useCallback(async () => {
-        if (voiceStatus.tts?.engine !== 'phonon' || !voiceStatus.tts?.available) return;
-        voicesAbortRef.current?.abort();
-        const controller = new AbortController();
-        voicesAbortRef.current = controller;
-        setLoadingVoices(true); setVoiceError('');
-        try {
-          const response = await voiceFetch('/api/local-voice/voices', { signal: controller.signal });
-          const result = await response.json();
-          if (!controller.signal.aborted && mountedRef.current && Array.isArray(result.voices)) setVoices(result.voices);
-        } catch (error) {
-          if (!controller.signal.aborted && mountedRef.current) setVoiceError(t('voiceListFailed'));
-        } finally {
-          if (!controller.signal.aborted && mountedRef.current) setLoadingVoices(false);
-        }
-      }, [t, voiceStatus.tts?.available, voiceStatus.tts?.engine, voiceStatus.tts?.model, voiceStatus.tts?.voiceCatalog]);
-      useEffect(() => { void loadVoices(); }, [loadVoices]);
       const stopTest = useCallback(() => {
         latestSpeechRequest++;
         abortRef.current?.abort();
@@ -742,7 +738,7 @@ window.__ModuleLoader__.load({
         try {
           const response = await voiceFetch('/api/local-voice/tts', {
             method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ text: sample, language: synthesisLanguage, voice: selectedVoice }), signal: controller.signal,
+            body: JSON.stringify({ text: sample, language: synthesisLanguage, voice: effectiveVoice }), signal: controller.signal,
           });
           if (controller.signal.aborted || requestId !== latestSpeechRequest || !mountedRef.current) return;
           const blob = await response.blob();
@@ -758,14 +754,13 @@ window.__ModuleLoader__.load({
         } finally {
           if (requestId === latestSpeechRequest && mountedRef.current) setTesting(false);
         }
-      }, [sample, selectedVoice, stopAuto, synthesisLanguage, t, voiceStatus.tts.available]);
+      }, [effectiveVoice, sample, stopAuto, synthesisLanguage, t, voiceStatus.tts.available]);
       useEffect(() => {
         mountedRef.current = true;
         return () => {
           mountedRef.current = false;
           abortRef.current?.abort();
           sttAbortRef.current?.abort();
-          voicesAbortRef.current?.abort();
           void sttRecordingRef.current?.dispose();
           if (testAudioRef.current && activeAudio === testAudioRef.current) stopActiveAudio();
         };
@@ -840,12 +835,14 @@ window.__ModuleLoader__.load({
       const sttState = voiceStatus.stt.available ? t('ready')
         : voiceStatus.stt.preparation?.phase === 'loading' ? t('preparing') : t('unavailable');
       const ttsState = voiceStatus.tts.available ? t('installed') : t('unavailable');
-      const selectedVoiceRecord = voices.find(voice => voice.id === selectedVoice);
-      const voiceGroups = new Map();
-      for (const voice of voices) {
-        const group = voiceGroups.get(voice.language) ?? [];
-        group.push(voice); voiceGroups.set(voice.language, group);
-      }
+      const selectedVoiceRecord = voices.find(voice => voice.id === effectiveVoice);
+      const languageVoices = voices.filter(voice => voice.language === synthesisLanguage);
+      const voiceOptions = languageVoices.length > 0 ? languageVoices : voices;
+      useEffect(() => {
+        if (effectiveVoice !== selectedVoice) {
+          ttsVoice.set(effectiveVoice); savePreference('ttsVoice', effectiveVoice);
+        }
+      }, [effectiveVoice, selectedVoice, ttsVoice]);
       return h('section', { className: `${PREFIX}-card` },
         h('h3', null, t('settings')),
         h(QuickStart, { t, status, refresh, token, setToken, savingToken, saveToken, tokenFeedback }),
@@ -889,21 +886,29 @@ window.__ModuleLoader__.load({
           h('span', null, t('ttsLanguage')),
           h('select', {
             value: synthesisLanguage, 'aria-label': t('ttsLanguage'),
-            onChange: event => { ttsLanguage.set(event.target.value); savePreference('ttsLanguage', event.target.value); },
+            onChange: event => {
+              const language = event.target.value;
+              ttsLanguage.set(language); savePreference('ttsLanguage', language);
+              const matching = voiceForLanguage(voices, language, selectedVoice);
+              if (matching !== selectedVoice) {
+                ttsVoice.set(matching); savePreference('ttsVoice', matching);
+              }
+            },
           }, (voiceStatus.tts.languages || ['fr', 'en', 'de', 'es', 'pt']).map(value => h('option', { key: value, value }, languageName(value))))),
         voiceStatus.tts.engine === 'phonon' && h('label', { className: `${PREFIX}-field` },
           h('span', null, t('ttsVoice')),
           h('select', {
-            value: selectedVoice, 'aria-label': t('ttsVoice'), disabled: !voiceStatus.tts.available,
+            value: effectiveVoice, 'aria-label': t('ttsVoice'), disabled: !voiceStatus.tts.available,
             onChange: event => { ttsVoice.set(event.target.value); savePreference('ttsVoice', event.target.value); },
-          }, [...voiceGroups].map(([language, group]) => h('optgroup', { key: language, label: language === 'auto' ? t('defaultVoice') : languageName(language) },
-            group.map(voice => h('option', { key: voice.id, value: voice.id, title: voice.description }, voice.id === 'default' ? t('defaultVoice') : voice.name)))))),
+          }, voiceOptions.map(voice => h('option', { key: voice.id, value: voice.id, title: voice.description }, voice.id === 'default' ? t('defaultVoice') : voice.name)))),
+        voiceStatus.tts.engine === 'phonon' && h('p', { className: `${PREFIX}-note` },
+          t('voicesForLanguage', { language: languageName(synthesisLanguage) })),
         voiceStatus.tts.engine === 'phonon' && h('div', { className: `${PREFIX}-field` },
           h('button', { type: 'button', className: `${PREFIX}-button ${PREFIX}-inline`, disabled: loadingVoices || !voiceStatus.tts.available, onClick: () => { void loadVoices(); } },
             loadingVoices ? icon('spinner', 14) : null, loadingVoices ? t('loadingVoices') : t('refreshVoices'))),
         voiceStatus.tts.engine === 'phonon' && selectedVoiceRecord?.description
           && h('p', { className: `${PREFIX}-note` }, `${t('voiceDescription')}: ${selectedVoiceRecord.description}`),
-        voiceError && h('p', { className: `${PREFIX}-note ${PREFIX}-error`, role: 'alert' }, voiceError),
+        voiceError && h('p', { className: `${PREFIX}-note ${PREFIX}-error`, role: 'alert' }, t(voiceError)),
         h('label', { className: `${PREFIX}-field` },
           h('input', {
             type: 'checkbox', checked: automatic,
@@ -950,6 +955,25 @@ window.__ModuleLoader__.load({
         const sttLanguage = createStore(preference('sttLanguage', 'auto'));
         const ttsLanguage = createStore(preference('ttsLanguage', 'fr'));
         const ttsVoice = createStore(preference('ttsVoice', 'default'));
+        const voiceCatalog = createStore({ voices: [{ id: 'default', name: 'default', language: 'auto', description: 'Checkpoint default voice' }], loading: false, error: '' });
+        let voiceCatalogRequest = null;
+        const loadVoices = async () => {
+          const tts = status.getSnapshot().tts;
+          if (tts?.engine !== 'phonon' || !tts?.available) return;
+          if (voiceCatalogRequest) return voiceCatalogRequest;
+          voiceCatalog.set({ ...voiceCatalog.getSnapshot(), loading: true, error: '' });
+          voiceCatalogRequest = (async () => {
+            try {
+              const response = await voiceFetch('/api/local-voice/voices');
+              const result = await response.json();
+              if (Array.isArray(result.voices)) voiceCatalog.set({ voices: result.voices, loading: false, error: '' });
+              else voiceCatalog.set({ ...voiceCatalog.getSnapshot(), loading: false, error: 'voiceListFailed' });
+            } catch {
+              voiceCatalog.set({ ...voiceCatalog.getSnapshot(), loading: false, error: 'voiceListFailed' });
+            } finally { voiceCatalogRequest = null; }
+          })();
+          return voiceCatalogRequest;
+        };
         const openSettings = () => { ctx.get('pluginNavigation')?.openBundle('@local/dsh-voice'); };
         const pendingAuto = [];
         let autoAbort = null;
@@ -972,7 +996,7 @@ window.__ModuleLoader__.load({
           try {
             const response = await voiceFetch('/api/local-voice/speak', {
               method: 'POST', headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ ...target, language: ttsLanguage.getSnapshot(), voice: ttsVoice.getSnapshot() }), signal: controller.signal,
+              body: JSON.stringify({ ...target, language: ttsLanguage.getSnapshot(), voice: voiceForLanguage(voiceCatalog.getSnapshot().voices, ttsLanguage.getSnapshot(), ttsVoice.getSnapshot()) }), signal: controller.signal,
             });
             if (controller.signal.aborted || requestId !== latestSpeechRequest || disposed) return;
             const blob = await response.blob();
@@ -1000,6 +1024,7 @@ window.__ModuleLoader__.load({
           try {
             const response = await voiceFetch('/api/local-voice/status');
             status.set({ ...await response.json(), error: null });
+            void loadVoices();
             void flushAuto();
           } catch (error) { status.set({ ...status.getSnapshot(), error: String(error?.message ?? error) }); }
         };
@@ -1048,11 +1073,11 @@ window.__ModuleLoader__.load({
         }, VoiceControls));
         ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
           name: 'conversation.chat.assistant-actions', id: 'local-voice-speak', order: 20, locale: NS,
-          inject: () => ({ status, ttsLanguage, ttsVoice, autoRead, setAutoRead, stopAuto }),
+          inject: () => ({ status, ttsLanguage, ttsVoice, voiceCatalog, autoRead, setAutoRead, stopAuto }),
         }, SpeakAction));
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config', key: '@local/dsh-voice', locale: NS,
-          inject: () => ({ status, autoRead, setAutoRead, sttLanguage, ttsLanguage, ttsVoice, refresh, stopAuto }),
+          inject: () => ({ status, autoRead, setAutoRead, sttLanguage, ttsLanguage, ttsVoice, voiceCatalog, loadVoices, refresh, stopAuto }),
         }, VoiceSettings));
       },
     };

@@ -41,7 +41,7 @@ The setup panel shows progress and actionable errors for each step. Parakeet loa
 
 Under the latest finalized answer, the speaker icon reads that answer. The adjacent speaker icon with a small **A** toggles automatic read-aloud for the current device. These controls stay out of the composer, leaving the full prompt area available on Android. Manual and automatic playback always use the browser/device where the control was activated; the PC never receives mobile audio and vice versa.
 
-In **Plugins → Local voice**, the **Voice** selector lists the default checkpoint voice plus the pinned Phonon voice catalog, grouped by language with descriptions. The selection is saved per device and used by both manual and automatic playback.
+In **Plugins → Local voice**, the **Voice** selector shows only voices matching the selected synthesis language. Changing language automatically selects a compatible voice, and the selection is saved per device for manual and automatic playback. Selectors use DSH theme colors, rounded borders and readable options in both light and dark themes.
 
 ## If voice does not work
 

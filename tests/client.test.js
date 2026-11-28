@@ -56,6 +56,12 @@ test('voice components render accessible controls without a live browser', async
   const sttLanguage = store('auto');
   const ttsLanguage = store('fr');
   const ttsVoice = store('default');
+  const voiceCatalog = store({ voices: [
+    { id: 'default', name: 'default', language: 'auto', description: '' },
+    { id: 'fr-1', name: 'Noémie', language: 'fr', description: 'French voice' },
+    { id: 'en-1', name: 'Zoey', language: 'en', description: 'English voice' },
+  ], loading: false, error: '' });
+  const loadVoices = async () => {};
   const refresh = async () => {};
   const stopAuto = () => {};
   const setAutoRead = () => {};
@@ -64,7 +70,7 @@ test('voice components render accessible controls without a live browser', async
     nodes: { get: () => ({ kind: 'assistant-step', data: { blocks: [{ kind: 'text', text: 'Answer preview' }], finalNode: { messageId: 'message', time: 1 } } }) },
   });
   const t = key => key;
-  const common = { status, autoRead, setAutoRead, activeSession, sttLanguage, ttsLanguage, ttsVoice, refresh, stopAuto, useChat, t };
+  const common = { status, autoRead, setAutoRead, activeSession, sttLanguage, ttsLanguage, ttsVoice, voiceCatalog, loadVoices, refresh, stopAuto, useChat, t };
   const composer = renderToStaticMarkup(React.createElement(registrations[0].component, {
     ...common, sessionId: 'session', locked: false, onActiveChange() {}, openSettings() {}, stopAuto() {},
     inputActions: { captureInsertion: () => ({}), insertText: () => true },
@@ -82,6 +88,7 @@ test('voice components render accessible controls without a live browser', async
   assert.match(settings, />settings</u);
   assert.match(settings, /data-quick-start/u);
   assert.match(settings, /aria-label="ttsVoice"/u);
-  assert.match(settings, />defaultVoice</u);
+  assert.match(settings, />Noémie</u);
+  assert.doesNotMatch(settings, />Zoey</u);
   assert.match(settings, />licenseNote</u);
 });
