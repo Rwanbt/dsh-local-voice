@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#![cfg_attr(feature = "dynamic", allow(dead_code))]
 //
 // Adapted from Unifia's `crates/unifia-parakeet/src/onnx_runtime.rs`.
 // Copyright (c) 2025 unifia. See ../NOTICE for the MIT license and attribution.

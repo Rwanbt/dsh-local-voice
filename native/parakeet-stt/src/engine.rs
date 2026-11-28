@@ -74,9 +74,10 @@ impl ParakeetEngine {
                 .parent()
                 .ok_or_else(|| "sidecar executable has no parent directory".to_owned())?
                 .join("libonnxruntime.1.23.2.dylib");
+            // `load-dynamic` resolves OrtGetApiBase through libloading. Do not
+            // reference the statically linked C entry point in this build.
             let builder = ort::init_from(&library)
                 .map_err(|error| format!("load ONNX Runtime {}: {error}", library.display()))?;
-            crate::onnx_runtime::ensure_compatible_runtime()?;
             builder
                 .with_name("dsh-parakeet-stt")
                 .with_telemetry(false)

@@ -5,7 +5,7 @@ Local voice for DeepSeek Harness: **Parakeet TDT 0.6B v3** for speech-to-text an
 The bundle adds:
 
 - a microphone control beside the composer; transcripts are inserted into the existing draft, never submitted automatically;
-- a speaker action on every finalized assistant answer;
+- a speaker action under the latest finalized assistant answer;
 - a textual **Read this answer aloud** button under the latest assistant message, keeping the mobile composer compact;
 - optional automatic read-aloud for new answers in the active Session, configurable in plugin settings;
 - separate recognition and synthesis language preferences;
@@ -14,11 +14,13 @@ The bundle adds:
 
 ## Install
 
-Install the local directory through **Plugins → Add plugin**:
+Clone the public repository, then add its directory through **Plugins → Add plugin**:
 
-```text
-/mnt/stockage/App/dsh-local-voice
+```bash
+git clone https://github.com/Rwanbt/dsh-local-voice.git
 ```
+
+Select the resulting `dsh-local-voice` folder in DSH. The directory can be anywhere; no build step is required.
 
 The bundle composes DSH's experimental speech service with the local Parakeet provider. Disable the official **Voice Input** bundle if it is enabled: both provide a composer microphone and register the same speech service.
 
@@ -29,7 +31,7 @@ Prebuilt binaries are selected automatically for the host OS and architecture. N
 1. Open **Plugins → Local voice**.
 2. Click **Install Parakeet model**; the pinned model is downloaded and verified automatically.
 3. Accept the [Phonon 40m multilingual terms](https://huggingface.co/gradium/phonon-40m-multilingual), paste your Hugging Face token, and click **Verify and save token**.
-4. Click **Install and test Phonon**.
+4. Click **Prepare Phonon**, then use **Test speech** to hear the result.
 5. Click **Test speech recognition**, allow the microphone, and speak for three seconds.
 
 The setup panel shows progress and actionable errors for each step. Parakeet loads automatically on later DSH starts.

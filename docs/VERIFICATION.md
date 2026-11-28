@@ -9,13 +9,13 @@ Verified on 2026-11-28 (Europe/Paris).
 - Rust `1.95.0`, Cargo `1.95.0`.
 - Parakeet sidecar: `ort = 2.0.0-rc.15`, API 23, ONNX Runtime 1.31.0, `tls-rustls`.
 - Phonon CLI `0.7.1`; official archives verified for Linux x64/ARM64, Windows x64 and macOS x64/ARM64.
-- Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS ARM64; Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel.
+- Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS ARM64; Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel and is built by the required CI job.
 - `cargo check --locked --features dynamic`: exit 0.
 
 ## Executed checks
 
 - `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`: exit 0.
-- `node --test tests/*.test.js`: **28 passed, 0 failed**. Covers safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
+- `node --test tests/*.test.js`: **29 passed, 0 failed**. Covers binary manifest sizes/hashes/formats, safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
