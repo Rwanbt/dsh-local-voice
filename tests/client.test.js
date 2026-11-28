@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import vm from 'node:vm';
-
-const mobileRequire = createRequire('/mnt/stockage/App/dsh-mobile/package.json');
-const React = mobileRequire('react');
-const { renderToStaticMarkup } = mobileRequire('react-dom/server');
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 function store(value) {
   return { getSnapshot: () => value, subscribe: () => () => {} };

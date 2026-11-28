@@ -11,6 +11,7 @@ Verified on 2026-11-28 (Europe/Paris).
 - Phonon CLI `0.7.1`; official archives verified for Linux x64/ARM64, Windows x64 and macOS x64/ARM64.
 - Prebuilt Parakeet sidecars committed for Linux x64/ARM64, Windows x64/ARM64 and macOS x64/ARM64. Intel macOS uses a pinned dynamic ONNX Runtime 1.23.2 wheel.
 - Final multiplatform workflow run [`46170676855`](https://github.com/Rwanbt/dsh-local-voice/actions/runs/46170676855): all seven jobs succeeded, including the Intel macOS dynamic-runtime smoke test and Windows ARM64.
+- Repository CI runs JavaScript syntax checks, 64 Node tests, package dry-run validation, Rust formatting, and 9 native tests on Node 22 and Ubuntu 24.04.
 - `cargo check --locked --features dynamic`: exit 0.
 
 ## Executed checks
@@ -56,3 +57,4 @@ Verified on 2026-11-28 (Europe/Paris).
 - Physical Android microphone/playback, WebView `AudioWorklet`/`ScriptProcessorNode` support, screen-lock behavior and codec behavior remain device checks. Android emulation verifies layout/preferences only.
 - The live preview has been verified through real HTTP inference and client artifact/unit checks, but no physical microphone utterance was captured in this environment.
 - The current page must be refreshed once if the client HMR receiver has not already reloaded the new artifact.
+- The physical Android microphone/playback path remains unverified; the WebView fallback chain is covered by unit tests and client-artifact checks only.

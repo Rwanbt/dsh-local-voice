@@ -3,6 +3,7 @@ node_modules/
 native/parakeet-stt/target/
 native/parakeet-stt/.build-deps/
 *.log
+*.tgz
 __pycache__/
 *.pyc
 .DS_Store

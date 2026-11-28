@@ -5,9 +5,10 @@
 ```text
 Android / browser
   ├─ getUserMedia + AudioWorklet ── mono PCM16 16 kHz, 100 ms frames
-  │    └─ MediaRecorder + Web Audio fallback for final-only transcription
+  │    ├─ ScriptProcessorNode fallback with the same FIR resampler
+  │    └─ MediaRecorder fallback with provisional WAV snapshots
   ├─ POST /api/local-voice/stt/stream|chunk|cancel
-  ├─ POST /api/local-voice/stt (complete PCM16 mono 16 kHz WAV fallback)
+  ├─ POST /api/local-voice/stt (provisional snapshots + authoritative final WAV)
   ├─ POST /api/local-voice/tts (JSON text)
   └─ POST /api/local-voice/speak (sessionId + messageId)
            │ authenticated DSH WebServer routes
@@ -44,7 +45,7 @@ The Rust worker owns the expensive model. It loads once, handles one inference a
 
 At most four sessions exist. Each session is limited by `maxAudioBytes`, `maxDurationSeconds` and 4,096 chunk objects, expires after 45 seconds without a chunk, stores audio only in memory, and is disposed with the plugin. Invalid sequence numbers, malformed PCM, oversized input, cancellation and engine failures close the session rather than accepting ambiguous state.
 
-Parakeet does not expose a streaming encoder cache in the bundled ONNX export. Provisional text therefore comes from re-transcribing the captured prefix at 1, 3, 5 … 13, 23, 33 … seconds. This matches the Murmure/Unifia preview model and is explicitly not native token streaming. The final pass always re-reads the complete recording and replaces the provisional draft range only when that range still contains the exact preview text.
+Parakeet does not expose a streaming encoder cache in the bundled ONNX export. Provisional text therefore comes from re-transcribing the captured prefix at 1, 3, 5 … 13, 23, 33 … seconds. This matches the Murmure/Unifia preview model and is explicitly not native token streaming. The final pass always re-reads the complete recording.
 
 The browser prefers a blob-backed `AudioWorklet` processor. If that API is missing, its module cannot load, or it fails at runtime, the recording layer switches to `ScriptProcessorNode`; both feed the same 63-tap windowed-sinc FIR anti-alias resampler with continuous cross-block history and emit 100 ms PCM16 frames. The resampler drains in bounded sub-blocks so 4,096-sample ScriptProcessor buffers cannot overwrite unread FIR history. When neither PCM capture API exists, `MediaRecorder` remains active and a previewer decodes growing WebM snapshots every 1.5 seconds, resamples them to canonical WAV and calls `POST /stt` for provisional text; the final stop still transcribes the complete recording once. One upload is in flight at a time; later frames remain in a duration-bounded client queue. Stop cancels the preview uploader before stopping capture, so a failed flush cannot leave chunks in flight, then `POST /stt` transcribes the locally retained complete WAV. Provisional text is inserted directly into the composer through the public revision-guarded `inputActions.insertText` API, but only at a collapsed cursor. `DraftPreview` remembers the exact detect-coordinate range and revision returned by `captureInsertion()`. Every later partial and the final text must pass that same CAS guard; any manual edit stops automatic replacement, so the plugin never guesses a new range from clipboard text or risks overwriting identical user text. The final transcript is then offered for explicit insertion. Cancel removes only an unchanged preview range; if cleanup is unsafe it reports the conflict, blocks Retry and keeps the active handle so Cancel can be retried. An explicit **I cleaned the text** action dismisses the unresolved handle after manual cleanup. Non-collapsed selections keep the previous final-only replacement behavior. The activity row displays state and capture mode only, avoiding duplicate transcript text.
 
