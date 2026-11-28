@@ -201,13 +201,19 @@ jobs:
               esac
               ;;
             *apple-darwin)
-              dependencies=$(otool -L "$destination")
-              case "$dependencies" in
-                *onnxruntime*)
-                  echo "::error::ONNX Runtime was not linked statically"
-                  exit 1
-                  ;;
-              esac
+              if [ "$TARGET" = "x86_64-apple-darwin" ]; then
+                test -s "bin/$PLATFORM_KEY/libonnxruntime.1.23.2.dylib"
+                test -s "bin/$PLATFORM_KEY/LICENSE-ONNXRUNTIME"
+                printf 'Packaged Intel macOS dynamic ONNX Runtime.\n'
+              else
+                dependencies=$(otool -L "$destination")
+                case "$dependencies" in
+                  *onnxruntime*)
+                    echo "::error::ONNX Runtime was not linked statically"
+                    exit 1
+                    ;;
+                esac
+              fi
               ;;
           esac
 

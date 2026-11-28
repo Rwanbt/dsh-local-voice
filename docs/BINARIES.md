@@ -41,7 +41,7 @@ No model weights, checkpoints, voices, README files, or placeholder executables 
 | `linux-arm64` | `aarch64-unknown-linux-gnu` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/linux-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/linux-arm64/ptts) |
 | `win32-x64` | `x86_64-pc-windows-msvc` | Built by GitHub Actions and committed as [dsh-parakeet-stt.exe](../bin/win32-x64/dsh-parakeet-stt.exe) | Downloaded, verified, and committed as [ptts.exe](../bin/win32-x64/ptts.exe) |
 | `win32-arm64` | `aarch64-pc-windows-msvc` | Built successfully by the optional GitHub Actions job and committed as [dsh-parakeet-stt.exe](../bin/win32-arm64/dsh-parakeet-stt.exe) | Uses the verified x64 Phonon CLI through Windows ARM64 x64 emulation |
-| `darwin-x64` | `x86_64-apple-darwin` | Built with the `dynamic` Cargo feature and a pinned [ONNX Runtime dylib](../bin/darwin-x64/libonnxruntime.1.23.2.dylib) | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
+| `darwin-x64` | `x86_64-apple-darwin` | Release build succeeded with the `dynamic` Cargo feature and pinned [ONNX Runtime dylib](../bin/darwin-x64/libonnxruntime.1.23.2.dylib); packaging check corrected after CI | Downloaded, verified, and committed as [ptts](../bin/darwin-x64/ptts) |
 | `darwin-arm64` | `aarch64-apple-darwin` | Built by GitHub Actions and committed as [dsh-parakeet-stt](../bin/darwin-arm64/dsh-parakeet-stt) | Downloaded, verified, and committed as [ptts](../bin/darwin-arm64/ptts) |
 
 ## Parakeet build
@@ -122,16 +122,17 @@ Phonon is dual licensed under MIT or Apache-2.0. The upstream license texts are 
 
 ## GitHub Actions workflow
 
-[.github/workflows/voice-binaries.yml](../.github/workflows/voice-binaries.yml) runs on manual dispatch and pushes to `main` that change the workflow, the native sidecar, or the Phonon fetch script. It does not create a GitHub release.
+[.github/workflows/voice-binaries.yml](../.github/workflows/voice-binaries.yml) runs on manual dispatch and pushes to `main` that change the workflow, native sidecar, Phonon fetch script, or Intel macOS runtime fetcher. It does not create a GitHub release.
 
 The validation job:
 
 1. checks the required `ort` pin/features and rejects `tls-native`;
-2. checks the Node script syntax;
-3. downloads and verifies all five official Phonon archives;
-4. smoke-tests the Linux Phonon CLI;
-5. runs Rust formatting and native tests;
-6. uploads `phonon-0.7.1` containing the five CLIs and their licenses.
+2. checks both Node fetch scripts' syntax;
+3. downloads and verifies the pinned Intel macOS ONNX Runtime wheel;
+4. downloads and verifies all five official Phonon archives;
+5. smoke-tests the Linux Phonon CLI;
+6. runs Rust formatting, native tests, and `cargo check --features dynamic`;
+7. uploads `phonon-0.7.1` containing the five CLIs and their licenses.
 
 The Parakeet matrix uses native runners:
 
@@ -144,9 +145,7 @@ The Parakeet matrix uses native runners:
 | `x86_64-apple-darwin` | `macos-15-intel` | Required; uses `--features dynamic` and the pinned ONNX Runtime wheel |
 | `aarch64-apple-darwin` | `macos-15` | Required |
 
-Each attempted build uses `cargo build --release --locked --target ...`, copies the executable to `bin/<platform>-<arch>/`, checks that it is nonempty, prints its SHA-256, checks Linux/macOS dynamic dependencies for an unintended `onnxruntime` dependency, runs the no-argument protocol smoke test, and uploads `dsh-parakeet-stt-<rust-target>`.
-
-No workflow run or release was created while preparing this change because pushing and release creation were prohibited. The workflow passed `actionlint` 1.7.12 locally.
+Each attempted build uses `cargo build --release --locked --target ...`, copies the executable to `bin/<platform>-<arch>/`, checks that it is nonempty, prints its SHA-256, checks static targets for an unintended `onnxruntime` dependency, runs the no-argument protocol smoke test, and uploads `dsh-parakeet-stt-<rust-target>`. Intel macOS additionally verifies the sibling dylib/license and proves the dynamic runtime loads before reporting a missing model safely.
 
 ## Platform-specific runtime notes
 

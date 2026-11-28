@@ -36,6 +36,16 @@ Prebuilt binaries are selected automatically for the host OS and architecture. N
 
 The setup panel shows progress and actionable errors for each step. Parakeet loads automatically on later DSH starts.
 
+## If voice does not work
+
+1. Refresh DSH once after installing or updating the plugin.
+2. Open **Plugins → Local voice** and confirm Parakeet shows **Ready**.
+3. Click **Test speech recognition**, allow the browser microphone permission, and speak for three seconds.
+4. If the test reports no speech, check the selected system microphone and browser permission. On Android, use the paired DSH Mobile HTTPS page rather than a plain HTTP address.
+5. If Phonon fails, confirm the model terms were accepted and the token field shows a successful verification. The first model download can take several minutes.
+
+The settings panel exposes the detected platform, executable path, model directory, setup phase and last STT error so failures can be diagnosed without reading logs.
+
 ## Models
 
 No model weights are bundled.

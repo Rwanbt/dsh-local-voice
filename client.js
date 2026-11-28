@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
       testPlaceholder: 'Text to synthesize', model: 'Model', licenseNote: 'Phonon 40m multilingual weights are CC BY-NC 4.0: non-commercial use only.',
       firstDownload: 'First use downloads the model from Hugging Face and requires accepted terms plus HF_TOKEN or a saved login.',
       loadModel: 'Load Parakeet model', preparing: 'Loading model…', loadFailed: 'Model loading failed. Check the directory and retry.', retry: 'Retry', setupHint: 'Set parakeetModelDirectory in the bundle configuration, then load the model.',
-      hfToken: 'Hugging Face token', hfTokenPlaceholder: 'hf_…', saveToken: 'Verify and save token', savingToken: 'Verifying…', tokenSaved: 'Hugging Face token saved for {account}.', tokenInvalid: 'Hugging Face rejected the token or verification is unavailable.',
+      acceptTerms: 'Accept the Phonon 40m multilingual terms on Hugging Face', hfToken: 'Hugging Face token', hfTokenPlaceholder: 'hf_…', saveToken: 'Verify and save token', savingToken: 'Verifying…', tokenSaved: 'Hugging Face token saved for {account}.', tokenInvalid: 'Hugging Face rejected the token or verification is unavailable.',
       testStt: 'Test speech recognition', testingStt: 'Speak for 3 seconds…', sttTestOk: 'Transcript: {text}', sttTestEmpty: 'No speech recognized. Check the microphone and try again.', sttTestFailed: 'Speech recognition test failed.',
       quickStart: 'Quick start', quickStartHint: 'Install the local models and verify voice input in a few guided steps.', guidedSetup: 'Run guided setup', setupParakeet: 'Install Parakeet model', setupPhonon: 'Prepare Phonon', setupReady: 'Ready', setupInstalling: 'In progress', setupMissing: 'Not installed', setupFailed: 'Failed', setupAuthRequired: 'Hugging Face token required', quickStartTokenNeeded: 'Parakeet is ready. Save a Hugging Face token to continue with Phonon 40m.', platform: 'Platform', executable: 'Executable', lastError: 'Last error', guidedRunning: 'Setup in progress…', cancelSetup: 'Cancel setup', cancelTest: 'Cancel test', testingSpeech: 'Preparing speech…', platformUnsupported: 'No Parakeet executable is available for this platform. Install a compatible sidecar or set parakeetExecutable.',
       modelMissing: 'The Parakeet model is missing. Open Local voice settings to configure it.', modelAuthRequired: 'Phonon 40m requires Hugging Face authentication. Accept the model terms, then run hf auth login or set HF_TOKEN for DSH.', engineUnavailable: 'The selected speech engine is unavailable.', tooLarge: 'The recording or text exceeds the configured limit.', invalidAudio: 'The recorded audio is invalid. Please retry.', cancelled: 'The voice operation was cancelled.', statusFailed: 'Voice status could not be refreshed.',
@@ -42,7 +42,7 @@ window.__ModuleLoader__.load({
       testPlaceholder: 'Texte à synthétiser', model: 'Modèle', licenseNote: 'Les poids Phonon 40m multilingue sont sous licence CC BY-NC 4.0 : usage non commercial uniquement.',
       firstDownload: 'La première utilisation télécharge le modèle depuis Hugging Face et exige l’acceptation des conditions ainsi que HF_TOKEN ou une session enregistrée.',
       loadModel: 'Charger le modèle Parakeet', preparing: 'Chargement du modèle…', loadFailed: 'Le chargement du modèle a échoué. Vérifiez le dossier et réessayez.', retry: 'Réessayer', setupHint: 'Définissez parakeetModelDirectory dans la configuration du bundle, puis chargez le modèle.',
-      hfToken: 'Token Hugging Face', hfTokenPlaceholder: 'hf_…', saveToken: 'Vérifier et enregistrer', savingToken: 'Vérification…', tokenSaved: 'Token Hugging Face enregistré pour {account}.', tokenInvalid: 'Hugging Face a refusé le token ou la vérification est indisponible.',
+      acceptTerms: 'Accepter les conditions Phonon 40m multilingue sur Hugging Face', hfToken: 'Token Hugging Face', hfTokenPlaceholder: 'hf_…', saveToken: 'Vérifier et enregistrer', savingToken: 'Vérification…', tokenSaved: 'Token Hugging Face enregistré pour {account}.', tokenInvalid: 'Hugging Face a refusé le token ou la vérification est indisponible.',
       testStt: 'Tester la reconnaissance vocale', testingStt: 'Parlez pendant 3 secondes…', sttTestOk: 'Transcription : {text}', sttTestEmpty: 'Aucune parole reconnue. Vérifiez le microphone et réessayez.', sttTestFailed: 'Le test de reconnaissance vocale a échoué.',
       quickStart: 'Démarrage rapide', quickStartHint: 'Installez les modèles locaux et vérifiez la voix en quelques étapes guidées.', guidedSetup: 'Lancer l’installation guidée', setupParakeet: 'Installer le modèle Parakeet', setupPhonon: 'Préparer Phonon', setupReady: 'Prêt', setupInstalling: 'En cours', setupMissing: 'Non installé', setupFailed: 'Échec', setupAuthRequired: 'Token Hugging Face requis', quickStartTokenNeeded: 'Parakeet est prêt. Enregistrez un token Hugging Face pour continuer avec Phonon 40m.', platform: 'Plateforme', executable: 'Exécutable', lastError: 'Dernière erreur', guidedRunning: 'Installation en cours…', cancelSetup: 'Annuler l’installation', cancelTest: 'Annuler le test', testingSpeech: 'Préparation de la parole…', platformUnsupported: 'Aucun exécutable Parakeet n’est disponible pour cette plateforme. Installez un sidecar compatible ou définissez parakeetExecutable.',
       modelMissing: 'Le modèle Parakeet est absent. Ouvrez les réglages Voix locale pour le configurer.', modelAuthRequired: 'Phonon 40m exige une authentification Hugging Face. Acceptez les conditions du modèle, puis exécutez hf auth login ou définissez HF_TOKEN pour DSH.', engineUnavailable: 'Le moteur vocal sélectionné est indisponible.', tooLarge: 'L’enregistrement ou le texte dépasse la limite configurée.', invalidAudio: 'L’audio enregistré est invalide. Veuillez réessayer.', cancelled: 'L’opération vocale a été annulée.', statusFailed: 'Impossible d’actualiser l’état vocal.',
@@ -498,7 +498,17 @@ window.__ModuleLoader__.load({
       const needsToken = remotePhonon && (!voiceStatus.tts?.authConfigured || setup?.phonon?.phase === 'auth_required');
       useEffect(() => {
         mountedRef.current = true;
-        return () => { mountedRef.current = false; operationRef.current = null; };
+        return () => {
+          mountedRef.current = false;
+          const operationId = operationRef.current;
+          operationRef.current = null;
+          if (operationId !== null) {
+            void voiceFetch('/api/local-voice/setup/cancel', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ operationId }), keepalive: true,
+            }).catch(() => undefined);
+          }
+        };
       }, []);
       useEffect(() => {
         if (!needsToken) setFeedback(current => current === t('quickStartTokenNeeded') ? '' : current);
@@ -592,6 +602,12 @@ window.__ModuleLoader__.load({
         step('parakeet', t('stt'), '/api/local-voice/setup/parakeet'),
         isPhonon && step('phonon', t('tts'), '/api/local-voice/setup/phonon'),
         needsToken && h(React.Fragment, null,
+          h('p', { className: `${PREFIX}-note` },
+            h('a', {
+              href: 'https://huggingface.co/gradium/phonon-40m-multilingual',
+              target: '_blank', rel: 'noopener noreferrer',
+              style: { color: 'var(--dsw-alias-state-business-primary)' },
+            }, t('acceptTerms'))),
           h('label', { className: `${PREFIX}-field` },
             h('span', null, t('hfToken')),
             h('input', {
