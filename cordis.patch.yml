@@ -19,6 +19,7 @@
         ttsQuant: q8
         ttsLanguage: fr
         ttsVoice: default
+        ttsVoiceCatalog: hf://gradium/phonon-voices@da6c9ec0d47be8df5c87c730a3aa97187f3229c3
         ttsDurationDelta: 0
         maxAudioBytes: 4194304
         maxDurationSeconds: 60

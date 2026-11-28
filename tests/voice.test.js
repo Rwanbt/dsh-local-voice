@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { runProcess } from '../lib/process.js';
 import { assistantText, speechText } from '../lib/text.js';
 import { validateWave } from '../lib/wav.js';
 import { synthesize as commandTts } from '../lib/tts/command.js';
+import { listVoices, parseVoiceCatalog, synthesize as phononTts } from '../lib/tts/phonon.js';
 import { createParakeetProvider } from '../lib/stt/parakeet.js';
 
 function wave(sampleRate = 16000, channels = 1, bits = 16, frames = 1600) {
@@ -51,6 +52,42 @@ test('bounded process runner joins stdin/stdout and cancellation', async () => {
   controller.abort();
   await assert.rejects(pending, { code: 'ABORT_ERR' });
 });
+
+test('Phonon voice catalog parses names languages IDs and descriptions', () => {
+  const voices = parseVoiceCatalog('Noémie\tfr\tvoice-1\tWarm French voice\nDuplicate\tfr\tvoice-1\tignored\n\nInvalid\n');
+  assert.deepEqual(voices, [
+    { id: 'default', name: 'default', language: 'auto', description: 'Checkpoint default voice' },
+    { id: 'voice-1', name: 'Noémie', language: 'fr', description: 'Warm French voice' },
+  ]);
+});
+
+test('Phonon lists catalog voices and passes the selected voice to synthesis', async () => temporary(async root => {
+  const executable = join(root, 'phonon.cjs');
+  await writeFile(executable, `#!/usr/bin/env node
+const fs=require('node:fs');
+const args=process.argv.slice(2);
+if(args.includes('--list-voices')) {
+  process.stdout.write('Noémie\\tfr\\tvoice-1\\tWarm French voice\\n');
+  process.exit(0);
+}
+const output=args[args.indexOf('-o')+1];
+const wav=Buffer.alloc(44);wav.write('RIFF');wav.write('WAVE',8);wav.writeUInt32LE(36,4);
+fs.writeFileSync(output,wav);
+fs.writeFileSync(__dirname + '/args.json', JSON.stringify(args));
+`, { mode: 0o755 });
+  const config = normalizeConfig({ ttsExecutable: executable, ttsVoiceCatalog: 'hf://example/voices@revision', ttsVoice: 'voice-1', synthesisTimeoutMs: 5000 });
+  const voices = await listVoices(config, new AbortController().signal);
+  assert.equal(voices.length, 2);
+  assert.equal(voices[1].id, 'voice-1');
+  const result = await phononTts(config, { text: 'Bonjour', language: 'fr' }, new AbortController().signal);
+  assert.equal(result.engine, 'phonon');
+  assert.equal(result.bytes.toString('ascii', 0, 4), 'RIFF');
+  const args = JSON.parse(await readFile(join(root, 'args.json'), 'utf8'));
+  assert.ok(args.includes('--voice-catalog'));
+  assert.equal(args[args.indexOf('--voice-catalog') + 1], config.ttsVoiceCatalog);
+  assert.ok(args.includes('--voice'));
+  assert.equal(args[args.indexOf('--voice') + 1], 'voice-1');
+}));
 
 test('command TTS adapter accepts a WAV-producing executable', async () => {
   const config = normalizeConfig({

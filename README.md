@@ -41,6 +41,8 @@ The setup panel shows progress and actionable errors for each step. Parakeet loa
 
 Under the latest finalized answer, the speaker icon reads that answer. The adjacent speaker icon with a small **A** toggles automatic read-aloud for the current device. These controls stay out of the composer, leaving the full prompt area available on Android. Manual and automatic playback always use the browser/device where the control was activated; the PC never receives mobile audio and vice versa.
 
+In **Plugins → Local voice**, the **Voice** selector lists the default checkpoint voice plus the pinned Phonon voice catalog, grouped by language with descriptions. The selection is saved per device and used by both manual and automatic playback.
+
 ## If voice does not work
 
 1. Refresh DSH once after installing or updating the plugin.
@@ -105,7 +107,8 @@ The bundle patch contains the defaults. Override them in the `local-voice` row:
 | `ttsModel` | `hf://gradium/phonon-40m-multilingual` | Phonon checkpoint or local directory |
 | `ttsQuant` | `q8` | Phonon weight format |
 | `ttsLanguage` | `fr` | Default synthesis language |
-| `ttsVoice` | `default` | Checkpoint voice or voice file |
+| `ttsVoice` | `default` | Selected checkpoint/catalog voice, voice ID, or voice file |
+| `ttsVoiceCatalog` | `hf://gradium/phonon-voices@da6c9…` | Phonon voice catalog repository or local JSONL catalog |
 | `ttsDurationDelta` | `0` | Phonon delivery condition |
 | `maxAudioBytes` | `4194304` | Maximum uploaded WAV |
 | `maxDurationSeconds` | `60` | Maximum dictation duration |

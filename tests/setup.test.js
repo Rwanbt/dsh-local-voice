@@ -444,7 +444,7 @@ test('Phonon preparation invokes configured model/language with a short sample a
   assert.equal(result.sampleRate, 24_000);
   assert.deepEqual(result.bytes, wave());
   const record = JSON.parse(await readFile(fake.record, 'utf8'));
-  assert.deepEqual(record.args.slice(0, 6), ['--model', model, '--lang', 'fr', '--quant', 'q8']);
+  assert.deepEqual(record.args.slice(0, 8), ['--model', model, '--voice-catalog', 'hf://gradium/phonon-voices@da6c9ec0d47be8df5c87c730a3aa97187f3229c3', '--lang', 'fr', '--quant', 'q8']);
   assert.ok(record.args.includes('Bonjour'));
   assert.equal(progress.at(-1).phase, 'complete');
   const readyStatus = await manager.getStatus();

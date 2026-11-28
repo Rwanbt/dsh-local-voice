@@ -16,7 +16,7 @@ Verified on 2026-11-28 (Europe/Paris).
 ## Executed checks
 
 - `node --check index.js`, `node --check client.js`, `node --check lib/plugin.js`: exit 0.
-- `node --test tests/*.test.js`: **29 passed, 0 failed**. Covers binary manifest sizes/hashes/formats, safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
+- `node --test tests/*.test.js`: **31 passed, 0 failed**. Covers binary manifest sizes/hashes/formats, safe ZIP extraction, bounded/atomic model installation, guided setup status, Phonon preparation and voice catalog parsing/listing, selected-voice argument forwarding, WAV validation, subprocess cancellation, persistent Parakeet protocol, client registration/render markup and private Hugging Face token storage.
 - `cargo fmt`: exit 0.
 - `cargo test --manifest-path native/parakeet-stt/Cargo.toml`: **9 passed, 0 failed**.
 - `cargo build --release --manifest-path native/parakeet-stt/Cargo.toml`: exit 0.
@@ -41,9 +41,10 @@ Verified on 2026-11-28 (Europe/Paris).
 - Real Electron GUI check: the composer has no added voice dock; the latest answer action row contains the speaker and speaker-plus-A controls; the Auto control updates `dsh-local-voice:autoRead:desktop`.
 - Android emulation check: the compact action row stays below the answer and does not reduce composer width; `dsh-local-voice:autoRead:mobile` is stored independently from the desktop key.
 - Web Audio check: clicking the answer speaker calls `/api/local-voice/speak`, receives HTTP 200, decodes the WAV in a running `AudioContext`, and starts an `AudioBufferSourceNode`.
+- Real Phonon catalog check: `ptts --list-voices` returned 103 entries including the default voice and 15 French catalog voices; selecting Noémie by catalog ID produced a valid 24 kHz WAV.
 
 ## Not verified
 
 - Phonon 40m synthesis remains blocked until the user accepts the gated model terms and authenticates to Hugging Face; no token was available in the environment.
-- The authenticated GUI was not browser-controlled; rendered light/dark layout, console output and physical Android microphone/playback remain unverified.
+- Rendered light/dark layout and physical Android microphone/playback remain unverified.
 - The current page must be refreshed once to mount the newly installed client module.

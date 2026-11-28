@@ -36,7 +36,7 @@ createSetupManager({
 });
 ```
 
-`config` accepts the normal local-voice fields. Setup consumes `parakeetModelDirectory`, `ttsExecutable`, `ttsModel`, `ttsQuant`, `ttsLanguage`, `ttsVoice`, `ttsDurationDelta`, `maxAudioBytes`, and `synthesisTimeoutMs`. A partial `config` passed to `preparePhonon` is merged over the constructor configuration.
+`config` accepts the normal local-voice fields. Setup consumes `parakeetModelDirectory`, `ttsExecutable`, `ttsModel`, `ttsVoiceCatalog`, `ttsQuant`, `ttsLanguage`, `ttsVoice`, `ttsDurationDelta`, `maxAudioBytes`, and `synthesisTimeoutMs`. A partial `config` passed to `preparePhonon` is merged over the constructor configuration.
 
 `modelDirectory` takes precedence over `config.parakeetModelDirectory`. Without either, the destination is:
 
@@ -106,7 +106,7 @@ Runs the configured `ptts` executable without a shell, using the configured mode
 
 ```text
 ptts --model <ttsModel> --lang <ttsLanguage> --quant <ttsQuant> --threads 4 \
-  [--voice <ttsVoice>] [--condition duration_delta=<value>] <short sample> -o <temporary>/speech.wav
+  [--voice-catalog <ttsVoiceCatalog>] [--voice <ttsVoice>] [--condition duration_delta=<value>] <short sample> -o <temporary>/speech.wav
 ```
 
 `text` is optional. The default is a short localized setup sentence. Supplied text is trimmed and bounded to 512 Unicode code points. Relative executable and local-model paths are resolved against the Host working directory before the process is started in its temporary directory.
